@@ -1,0 +1,6 @@
+{
+  "name": "Clareza Contábil",
+  "description": "Transforme planilhas de relatórios contábeis em PDFs retrato elegantes com resumo claro para leigos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
