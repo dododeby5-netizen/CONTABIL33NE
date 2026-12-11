@@ -1,5 +1,72 @@
 export type CellValue = string | number | boolean | null;
 
+export type AuditSeverity = 'critical' | 'warning' | 'info' | 'ok';
+
+export interface AuditIssue {
+  id: string;
+  severity: AuditSeverity;
+  sheetName: string;
+  code?: string;
+  title: string;
+  expectedValue?: string;
+  foundValue?: string;
+  difference?: number;
+  description: string;
+  correctionApplied: string;
+}
+
+export interface AuditSummary {
+  totalChecks: number;
+  passedChecks: number;
+  criticalCount: number;
+  warningCount: number;
+  infoCount: number;
+  issues: AuditIssue[];
+  doubleEntryBalanced: boolean;
+  ledgerTotalDebits: number;
+  ledgerTotalCredits: number;
+  balanceSheetBalanced: boolean;
+  totalAssets: number;
+  totalLiabilitiesAndEquity: number;
+  cashReconciled: boolean;
+  cashBalance: number;
+  dfcFinalCash: number;
+  dreNetResult: number;
+  pendingDocumentsCount: number;
+  pendingDocumentsTotal: number;
+}
+
+export interface SignerInfo {
+  name: string;
+  document: string;
+  role: string;
+}
+
+export interface CompanyMetadata {
+  companyName: string;
+  cnpj: string;
+  period: string;
+  address?: string;
+  cnae?: string;
+  openingDate?: string;
+  cityState?: string;
+  locationDate?: string;
+}
+
+export interface PayrollSlipData {
+  beneficiary: string;
+  cpf?: string;
+  role: string;
+  competence: string;
+  paymentDate?: string;
+  grossAmount: number;
+  inssRateLabel: string;
+  inssDeducted: number;
+  irrfDeducted: number;
+  netAmount: number;
+  sourceNote: string;
+}
+
 export interface ParsedSheet {
   id: string;
   name: string;
@@ -8,12 +75,16 @@ export interface ParsedSheet {
   rows: CellValue[][];
   totalRows: number;
   selected: boolean;
+  rawRowsBeforeReconciliation?: CellValue[][];
 }
 
 export interface WorkbookData {
   fileName: string;
   sourceType: 'file' | 'paste' | 'sample';
   sheets: ParsedSheet[];
+  parsedAt?: string;
+  auditSummary?: AuditSummary;
+  companyMetadata?: CompanyMetadata;
 }
 
 export type ReportTone = 'leigo' | 'socios';
@@ -134,4 +205,21 @@ export interface LaymanReport {
   nextSteps: string[];
   glossary: GlossaryItem[];
   accountantOpinion?: AccountantOpinionSection;
+  payrollSlips?: PayrollSlipData[];
+  auditSummary?: AuditSummary;
+  signers?: SignerInfo[];
+  companyMetadata?: CompanyMetadata;
+}
+
+export interface SavedClosingRecord {
+  id: string;
+  savedAt: string;
+  fileName: string;
+  companyName: string;
+  cnpj: string;
+  period: string;
+  workbook: WorkbookData;
+  report: LaymanReport;
+  coverConfig: FormalCoverConfig;
+  signerConfig: AccountantSignerConfig;
 }

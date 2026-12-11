@@ -7,7 +7,13 @@ import { SAMPLE_WORKBOOKS, type SampleWorkbookPreset } from './data/sampleSpread
 import { exportPortraitReportPdf } from './utils/pdfExport';
 import { DEFAULT_CAZA_TERRAL_LOGO_URL } from './utils/logoHelper';
 import { extractAccountantSigner, formatSheetForPortraitReport } from './utils/sheetReportFormatter';
-import { applyDeterministicCalculations } from './utils/deterministicMetrics';
+import { analyzeWorkbookOffline } from './engine/analyzeWorkbookOffline';
+import {
+  deleteClosingRecord,
+  getLastActiveClosingId,
+  listSavedClosings,
+  saveClosingRecord,
+} from './storage/closingDatabase';
 import type {
   AccountantSignerConfig,
   FormalCoverConfig,
@@ -15,6 +21,7 @@ import type {
   PdfTheme,
   ReportSectionsConfig,
   ReportTone,
+  SavedClosingRecord,
   WorkbookData,
 } from './types/accounting';
 
@@ -78,15 +85,42 @@ export default function App() {
   }, [accountantConfig]);
 
   const [report, setReport] = useState<LaymanReport | null>(null);
+  const [savedClosings, setSavedClosings] = useState<SavedClosingRecord[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listSavedClosings().then((records) => {
+      if (!active) return;
+      setSavedClosings(records);
+      const lastId = getLastActiveClosingId();
+      const target = (lastId ? records.find((r) => r.id === lastId) : records[0]) ?? null;
+      if (target) {
+        setWorkbook(target.workbook);
+        setReport(target.report);
+        setCompanyName(target.companyName);
+        setPeriodLabel(target.period);
+        setCoverConfig(target.coverConfig);
+        setAccountantConfig(target.signerConfig);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleWorkbookLoaded = (wb: WorkbookData, preset?: SampleWorkbookPreset) => {
     setWorkbook(wb);
     setErrorMessage(null);
+    setReport(null);
+
     if (preset) {
       setCompanyName(preset.companyName);
       setPeriodLabel(preset.periodLabel);
+    } else if (wb.companyMetadata) {
+      if (wb.companyMetadata.companyName) setCompanyName(wb.companyMetadata.companyName);
+      if (wb.companyMetadata.period) setPeriodLabel(wb.companyMetadata.period);
     }
 
     // Try detecting City/UF from workbook banners (e.g. Fortaleza/CE -> Fortaleza - CE)
@@ -103,12 +137,28 @@ export default function App() {
     const extractedAccountant = extractAccountantSigner(formatted);
     if (extractedAccountant) {
       setAccountantConfig((prev) => ({
-        name: prev.name.trim() || extractedAccountant.name,
-        crc: prev.crc.trim() || extractedAccountant.crc,
-        role: prev.role.trim() || extractedAccountant.role || 'Contador Responsável',
+        name: extractedAccountant.name || prev.name,
+        crc: extractedAccountant.crc || prev.crc,
+        role: extractedAccountant.role || prev.role || 'Contador Responsável',
         locationAndDate: extractedAccountant.locationAndDate || prev.locationAndDate,
       }));
     }
+  };
+
+  const handleLoadSavedClosing = (record: SavedClosingRecord) => {
+    setWorkbook(record.workbook);
+    setReport(record.report);
+    setCompanyName(record.companyName);
+    setPeriodLabel(record.period);
+    setCoverConfig(record.coverConfig);
+    setAccountantConfig(record.signerConfig);
+    setErrorMessage(null);
+  };
+
+  const handleDeleteSavedClosing = async (id: string) => {
+    await deleteClosingRecord(id);
+    const updated = await listSavedClosings();
+    setSavedClosings(updated);
   };
 
   const handleToggleSheet = (sheetId: string) => {
@@ -138,63 +188,69 @@ export default function App() {
   const canGenerate = selectedSheets.length > 0;
 
   const handleGenerateReport = async () => {
-    if (!canGenerate) return;
+    if (!canGenerate || !workbook) return;
     setIsGenerating(true);
     setErrorMessage(null);
 
     try {
-      const response = await fetch('/api/analyze-accounting', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const selectedOnlyWorkbook: WorkbookData = {
+        ...workbook,
+        sheets: selectedSheets,
+      };
+      const { workbook: auditedSelectedWb, report: generatedReport } = analyzeWorkbookOffline(
+        selectedOnlyWorkbook,
+        {
           companyName: companyName.trim() || undefined,
-          periodLabel: periodLabel.trim() || undefined,
-          tone,
-          sheets: selectedSheets.map((s) => ({
-            name: s.name,
-            bannerLines: s.bannerLines,
-            headers: s.headers,
-            rows: s.rows,
-          })),
-        }),
-      });
-
-      const payload = (await response.json()) as { report?: LaymanReport; error?: string };
-
-      if (!response.ok || !payload.report) {
-        throw new Error(
-          payload.error || 'O servidor não conseguiu interpretar a planilha selecionada.'
-        );
-      }
-
-      const deterministicReport = applyDeterministicCalculations(
-        payload.report,
-        selectedSheets.map((s) => ({
-          name: s.name,
-          bannerLines: s.bannerLines,
-          headers: s.headers,
-          rows: s.rows,
-        }))
+          period: periodLabel.trim() || undefined,
+        }
       );
-      setReport(deterministicReport);
 
-      if (!companyName.trim() && deterministicReport.companyName) {
-        setCompanyName(deterministicReport.companyName);
+      // Merge reconciled sheets back into full workbook keeping deselected flags
+      const reconciledMap = new Map(auditedSelectedWb.sheets.map((s) => [s.id, s]));
+      const updatedWorkbook: WorkbookData = {
+        ...workbook,
+        sheets: workbook.sheets.map((s) => reconciledMap.get(s.id) ?? s),
+        auditSummary: auditedSelectedWb.auditSummary,
+        companyMetadata: auditedSelectedWb.companyMetadata,
+      };
+
+      setWorkbook(updatedWorkbook);
+      setReport(generatedReport);
+
+      const resolvedCompany = companyName.trim() || generatedReport.companyName;
+      const resolvedPeriod = periodLabel.trim() || generatedReport.periodLabel;
+      if (!companyName.trim() && resolvedCompany) setCompanyName(resolvedCompany);
+      if (!periodLabel.trim() && resolvedPeriod) setPeriodLabel(resolvedPeriod);
+
+      const nextAccountant: AccountantSignerConfig =
+        !accountantConfig.locationAndDate && generatedReport.accountantOpinion?.locationAndDate
+          ? { ...accountantConfig, locationAndDate: generatedReport.accountantOpinion.locationAndDate }
+          : accountantConfig;
+      if (nextAccountant !== accountantConfig) {
+        setAccountantConfig(nextAccountant);
       }
-      if (!periodLabel.trim() && deterministicReport.periodLabel) {
-        setPeriodLabel(deterministicReport.periodLabel);
-      }
-      if (!accountantConfig.locationAndDate && deterministicReport.accountantOpinion?.locationAndDate) {
-        setAccountantConfig((prev) => ({
-          ...prev,
-          locationAndDate: deterministicReport?.accountantOpinion?.locationAndDate || prev.locationAndDate,
-        }));
-      }
+
+      const closingRecord: SavedClosingRecord = {
+        id: `${updatedWorkbook.fileName}__${resolvedCompany}__${resolvedPeriod}`
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-'),
+        savedAt: new Date().toISOString(),
+        fileName: updatedWorkbook.fileName,
+        companyName: resolvedCompany,
+        cnpj: updatedWorkbook.companyMetadata?.cnpj || '',
+        period: resolvedPeriod,
+        workbook: updatedWorkbook,
+        report: generatedReport,
+        coverConfig,
+        signerConfig: nextAccountant,
+      };
+      await saveClosingRecord(closingRecord);
+      setSavedClosings(await listSavedClosings());
     } catch (err: unknown) {
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : 'Erro de conexão ao gerar o relatório executivo financeiro.'
+          : 'Erro ao processar a contabilidade determinística da planilha.'
       );
     } finally {
       setIsGenerating(false);
@@ -258,6 +314,9 @@ export default function App() {
               workbook={workbook}
               onWorkbookLoaded={handleWorkbookLoaded}
               onToggleSheet={handleToggleSheet}
+              savedClosings={savedClosings}
+              onLoadSavedClosing={handleLoadSavedClosing}
+              onDeleteSavedClosing={handleDeleteSavedClosing}
             />
 
             <ReportConfigPanel

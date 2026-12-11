@@ -1,16 +1,20 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { FileSpreadsheet, Upload, ClipboardPaste, Check } from 'lucide-react';
-import type { WorkbookData } from '../types/accounting';
+import { FileSpreadsheet, Upload, ClipboardPaste, Check, Database, Trash2, ShieldCheck } from 'lucide-react';
+import type { SavedClosingRecord, WorkbookData } from '../types/accounting';
 import { SAMPLE_WORKBOOKS, type SampleWorkbookPreset } from '../data/sampleSpreadsheets';
 import { parsePastedTabularText, parseSpreadsheetFile } from '../utils/spreadsheetParser';
+import { AuditFindingsPanel } from './AuditFindingsPanel';
 
 interface SpreadsheetImporterProps {
   workbook: WorkbookData | null;
   onWorkbookLoaded: (wb: WorkbookData, preset?: SampleWorkbookPreset) => void;
   onToggleSheet: (sheetId: string) => void;
+  savedClosings?: SavedClosingRecord[];
+  onLoadSavedClosing?: (record: SavedClosingRecord) => void;
+  onDeleteSavedClosing?: (id: string) => void;
 }
 
-type ImportMode = 'upload' | 'paste' | 'samples';
+type ImportMode = 'upload' | 'paste' | 'samples' | 'saved';
 
 function looksNumeric(val: string | number | boolean | null): boolean {
   if (typeof val === 'number') return true;
@@ -23,11 +27,15 @@ export function SpreadsheetImporter({
   workbook,
   onWorkbookLoaded,
   onToggleSheet,
+  savedClosings = [],
+  onLoadSavedClosing,
+  onDeleteSavedClosing,
 }: SpreadsheetImporterProps) {
   const [mode, setMode] = useState<ImportMode>('upload');
   const [isDragging, setIsDragging] = useState(false);
   const [pastedText, setPastedText] = useState('');
   const [parseError, setParseError] = useState<string | null>(null);
+  const [showAuditDrawer, setShowAuditDrawer] = useState(false);
   const [activePreviewSheetId, setActivePreviewSheetId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -152,6 +160,23 @@ export function SpreadsheetImporter({
           >
             Exemplos Prontos
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'saved'}
+            onClick={() => {
+              setMode('saved');
+              setParseError(null);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              mode === 'saved'
+                ? 'bg-white text-[#18181B] shadow-xs'
+                : 'text-[#52525B] hover:text-[#18181B]'
+            }`}
+          >
+            <Database className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Base Local ({savedClosings.length})</span>
+          </button>
         </div>
       </div>
 
@@ -266,6 +291,62 @@ export function SpreadsheetImporter({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {mode === 'saved' && (
+        <div className="rounded-xl border border-[#E4E2DD] bg-white p-5 space-y-3">
+          {savedClosings.length === 0 ? (
+            <div className="text-center py-6 text-sm text-[#52525B]">
+              Nenhum fechamento salvo localmente ainda. Importe uma planilha e gere o relatório para salvá-lo no histórico local (IndexedDB).
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {savedClosings.map((rec) => (
+                <div
+                  key={rec.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E2DD] px-4 py-3 hover:border-[#A1A1AA] transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#71717A]">
+                      <span>{rec.period}</span>
+                      {rec.cnpj && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono">{rec.cnpj}</span>
+                        </>
+                      )}
+                      <span>·</span>
+                      <span>Salvo em {new Date(rec.savedAt).toLocaleString('pt-BR')}</span>
+                    </div>
+                    <p className="text-sm font-semibold text-[#18181B] truncate mt-0.5">{rec.companyName}</p>
+                    <p className="text-xs text-[#52525B] truncate">{rec.fileName}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {onLoadSavedClosing && (
+                      <button
+                        type="button"
+                        onClick={() => onLoadSavedClosing(rec)}
+                        className="rounded-md bg-[#1B365D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#142947] cursor-pointer"
+                      >
+                        Abrir Fechamento
+                      </button>
+                    )}
+                    {onDeleteSavedClosing && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSavedClosing(rec.id)}
+                        title="Remover da base local"
+                        className="rounded-md border border-[#E4E2DD] p-1.5 text-[#71717A] hover:text-red-700 hover:border-red-200 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -384,6 +465,30 @@ export function SpreadsheetImporter({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {workbook?.auditSummary && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
+            <div className="flex items-center gap-2.5 text-xs text-emerald-950">
+              <ShieldCheck className="h-4 w-4 text-emerald-800 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>Auditoria Automática:</strong>{' '}
+                {workbook.auditSummary.passedChecks}/{workbook.auditSummary.totalChecks} verificações íntegras ·{' '}
+                {workbook.auditSummary.criticalCount} divergência(s) corrigida(s) ·{' '}
+                {workbook.auditSummary.pendingDocumentsCount} pendência(s) fiscal(is)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAuditDrawer((prev) => !prev)}
+              className="rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100/60 cursor-pointer"
+            >
+              {showAuditDrawer ? 'Ocultar Auditoria' : 'Ver Painel de Auditoria'}
+            </button>
+          </div>
+          {showAuditDrawer && <AuditFindingsPanel audit={workbook.auditSummary} compact />}
         </div>
       )}
     </section>

@@ -16,6 +16,7 @@ import {
   type FormattedSubTable,
 } from './sheetReportFormatter';
 import { loadCleanLogoDataUrl } from './logoHelper';
+import { formatBrl, formatPtBrNumber } from './numberFormat';
 
 interface ThemePalette {
   primary: [number, number, number];
@@ -84,9 +85,11 @@ export async function exportPortraitReportPdf(
   theme: PdfTheme,
   sections: ReportSectionsConfig,
   coverConfig: FormalCoverConfig,
-  accountantConfig?: AccountantSignerConfig
-): Promise<void> {
-  const doc = new jsPDF({
+  accountantConfig?: AccountantSignerConfig,
+  options?: { skipSave?: boolean }
+): Promise<jsPDF> {
+  const JsPdfCtor = (jsPDF as unknown as { jsPDF?: typeof jsPDF }).jsPDF ?? jsPDF;
+  const doc = new JsPdfCtor({
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
@@ -1576,14 +1579,9 @@ export async function exportPortraitReportPdf(
   }
 
   // =========================================================================
-  // PART 5: CONTRACHEQUES (PRÓ-LABORE) DOS SÓCIOS
+  // PART 5: CONTRACHEQUES (PRÓ-LABORE) DOS SÓCIOS (DINÂMICO PELO RAZÃO)
   // =========================================================================
-  const partnersPay = [
-    { name: 'JOSÉ WELINGTON LANDIM FILHO', role: 'Sócio Administrador', doc: 'CPF: 024.850.513-05' },
-    { name: 'ÍCARO QUEIROGA BARROS', role: 'Sócio / Responsável Técnico', doc: 'CPF: 033.064.433-52' },
-  ];
-
-  for (const partner of partnersPay) {
+  for (const slip of report.payrollSlips ?? []) {
     if (hasPrintedAnything) {
       doc.addPage();
       cursorY = 20;
@@ -1591,7 +1589,7 @@ export async function exportPortraitReportPdf(
     hasPrintedAnything = true;
 
     drawHeaderBanner(
-      `${report.companyName}  ·  ${report.periodLabel}  ·  Demonstrativo de Pagamento`,
+      `${report.companyName}  ·  ${slip.competence || report.periodLabel}  ·  Demonstrativo de Pagamento`,
       'RECIBO DE PRÓ-LABORE (CONTRACHEQUE)'
     );
 
@@ -1600,7 +1598,7 @@ export async function exportPortraitReportPdf(
     doc.setFillColor(...palette.surface);
     doc.setDrawColor(...palette.border);
     doc.setLineWidth(0.25);
-    doc.roundedRect(marginX, cursorY, contentWidth, 22, 1.2, 1.2, 'FD');
+    doc.roundedRect(marginX, cursorY, contentWidth, 24, 1.2, 1.2, 'FD');
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -1608,7 +1606,7 @@ export async function exportPortraitReportPdf(
     doc.text('Sócio / Beneficiário:', marginX + 5, cursorY + 6);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...palette.ink);
-    doc.text(partner.name, marginX + 38, cursorY + 6);
+    doc.text(slip.beneficiary, marginX + 38, cursorY + 6);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -1616,30 +1614,35 @@ export async function exportPortraitReportPdf(
     doc.text('Cargo / Função:', marginX + 5, cursorY + 12);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...palette.ink);
-    doc.text(partner.role, marginX + 38, cursorY + 12);
+    doc.text(slip.role, marginX + 38, cursorY + 12);
 
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...palette.muted);
     doc.text('Documento:', marginX + 5, cursorY + 18);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...palette.ink);
-    doc.text(partner.doc, marginX + 38, cursorY + 18);
+    doc.text(slip.cpf ? `CPF: ${slip.cpf}` : 'Conferido no Razão', marginX + 38, cursorY + 18);
 
-    cursorY += 28;
+    cursorY += 30;
+
+    const slipBody: (string | { content: string; colSpan?: number; styles?: Record<string, unknown> })[][] = [
+      ['001', 'Pró-Labore Bruto Mensal (Remuneração da Gestão)', '1,00', formatPtBrNumber(slip.grossAmount), '—'],
+      ['201', `${slip.inssRateLabel} (GPS / DARF)`, '11,0%', '—', formatPtBrNumber(slip.inssDeducted)],
+    ];
+    if (slip.irrfDeducted > 0) {
+      slipBody.push(['202', 'IRRF Retido na Fonte', 'Tabela RFB', '—', formatPtBrNumber(slip.irrfDeducted)]);
+    }
+    slipBody.push(['', '', '', '', '']);
+    slipBody.push([
+      { content: 'TOTAL LÍQUIDO A RECEBER (CREDITADO EM CONTA)', colSpan: 3, styles: { fontStyle: 'bold' as const, fillColor: palette.surface } },
+      { content: formatBrl(slip.netAmount), colSpan: 2, styles: { fontStyle: 'bold' as const, fillColor: palette.surface, halign: 'right' as const } },
+    ]);
 
     autoTable(doc, {
       startY: cursorY,
       margin: { left: marginX, right: marginX },
       head: [['Código', 'Descrição do Evento / Rubrica', 'Referência', 'Proventos (R$)', 'Descontos (R$)']],
-      body: [
-        ['001', 'Pró-Labore Mensal (Remuneração da Gestão)', '1,00', '1.441,80', '—'],
-        ['201', 'Contribuição INSS Retida (GPS / DARF)', '11,0%', '—', '178,31'],
-        ['', '', '', '', ''],
-        [
-          { content: 'TOTAL LÍQUIDO A RECEBER', colSpan: 3, styles: { fontStyle: 'bold' as const, fillColor: palette.surface } },
-          { content: 'R$ 1.263,49', colSpan: 2, styles: { fontStyle: 'bold' as const, fillColor: palette.surface, halign: 'right' as const } },
-        ],
-      ],
+      body: slipBody,
       theme: 'plain',
       styles: {
         font: 'helvetica',
@@ -1664,7 +1667,17 @@ export async function exportPortraitReportPdf(
     });
 
     const afterPay = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable;
-    cursorY = (afterPay?.finalY ?? cursorY) + 16;
+    cursorY = (afterPay?.finalY ?? cursorY) + 8;
+
+    if (slip.sourceNote) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.8);
+      doc.setTextColor(...palette.muted);
+      doc.text(slip.sourceNote, marginX, cursorY);
+      cursorY += 10;
+    } else {
+      cursorY += 8;
+    }
 
     drawAccountantSignatureBlock(fallbackLocDate);
   }
@@ -1689,5 +1702,8 @@ export async function exportPortraitReportPdf(
 
   const safeCompany = sanitizeFilename(report.companyName || 'empresa');
   const safePeriod = sanitizeFilename(report.periodLabel || 'periodo');
-  doc.save(`relatorio_${safeCompany}_${safePeriod}.pdf`);
+  if (!options?.skipSave) {
+    doc.save(`relatorio_${safeCompany}_${safePeriod}.pdf`);
+  }
+  return doc;
 }

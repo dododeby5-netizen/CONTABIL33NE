@@ -1,4 +1,5 @@
 import type { WorkbookData } from '../types/accounting';
+import { CAZA_TERRAL_SAMPLE_WORKBOOK } from './cazaTerralPreset';
 
 export interface SampleWorkbookPreset {
   id: string;
@@ -11,6 +12,16 @@ export interface SampleWorkbookPreset {
 }
 
 export const SAMPLE_WORKBOOKS: SampleWorkbookPreset[] = [
+  {
+    id: 'caza-terral-v7',
+    label: 'Caza Terral Representações (Dossiê Completo v7 Auditado)',
+    segment: 'Representação Comercial',
+    companyName: 'CAZA TERRAL REPRESENTACOES LTDA',
+    periodLabel: '08/09/2026 a 31/10/2026',
+    description:
+      'Conjunto completo com 10 demonstrativos (38 partidas dobradas, Balancete, DRE, BP, DVP, DFC e Financeiro), auditado e conciliado.',
+    workbook: CAZA_TERRAL_SAMPLE_WORKBOOK,
+  },
   {
     id: 'balancete-completo',
     label: 'Balancete Completo (Capa + Plano de Contas + Balancete)',

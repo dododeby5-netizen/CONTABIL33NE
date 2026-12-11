@@ -1352,27 +1352,20 @@ export function extractConsolidatedSignatureBlock(
     }
   }
 
-  const officialSigners: FormattedSigner[] = [
-    {
-      name: 'JOSÉ WELINGTON LANDIM FILHO',
-      document: 'CPF: 024.850.513-05',
-      role: 'Sócio Administrador',
-    },
-    {
-      name: 'ÍCARO QUEIROGA BARROS',
-      document: 'CPF: 033.064.433-52',
-      role: 'Sócio / Responsável Técnico',
-    },
-    {
-      name: accountantConfig?.name?.trim() || 'MARCIO DOUGLAS SILVA DE SOUSA',
-      document: accountantConfig?.crc?.trim() || 'CRC/CE 029771/O-3',
-      role: accountantConfig?.role?.trim() || 'Contador Responsável',
-    },
+  upsertSigner({
+    name: accountantConfig?.name?.trim() || 'Contador Responsável',
+    document: accountantConfig?.crc?.trim() || '',
+    role: accountantConfig?.role?.trim() || 'Contador Responsável',
+  });
+
+  const orderedSigners = [
+    ...signers.filter((s) => !isAccountantSigner(s)),
+    ...signers.filter((s) => isAccountantSigner(s)),
   ];
 
   return {
     dateLocationLine: dateLocationLine || fallbackLocationDate || undefined,
-    signers: officialSigners,
+    signers: orderedSigners,
   };
 }
 

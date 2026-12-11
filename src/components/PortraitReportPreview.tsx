@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Printer, FileText } from 'lucide-react';
+import { Download, Printer, FileText, ShieldCheck } from 'lucide-react';
+import { AuditFindingsPanel } from './AuditFindingsPanel';
+import { formatBrl, formatPtBrNumber } from '../utils/numberFormat';
 import type {
   AccountantOpinionSection,
   AccountantSignerConfig,
@@ -131,6 +133,7 @@ export function PortraitReportPreview({
   );
 
   const [cleanedLogoUrl, setCleanedLogoUrl] = useState<string>(coverConfig.logoUrl);
+  const [activeTab, setActiveTab] = useState<'document' | 'audit'>('document');
 
   useEffect(() => {
     let cancelled = false;
@@ -189,7 +192,37 @@ export function PortraitReportPreview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {report && formattedSheets.length > 0 && (
+          {report?.auditSummary && (
+            <div className="inline-flex rounded-lg border border-[#D4D2CC] bg-white p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setActiveTab('document')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                  activeTab === 'document'
+                    ? 'bg-[#1B365D] text-white'
+                    : 'text-[#52525B] hover:text-[#18181B]'
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Relatório A4</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('audit')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                  activeTab === 'audit'
+                    ? 'bg-[#1B365D] text-white'
+                    : 'text-[#52525B] hover:text-[#18181B]'
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  Auditoria ({report.auditSummary.passedChecks}/{report.auditSummary.totalChecks})
+                </span>
+              </button>
+            </div>
+          )}
+          {report && formattedSheets.length > 0 && activeTab === 'document' && (
             <a
               href="#relatorio-leigos-final"
               className="mr-1 text-xs font-medium text-[#1B365D] hover:underline whitespace-nowrap"
@@ -308,7 +341,13 @@ export function PortraitReportPreview({
         </div>
       )}
 
-      {!isGenerating && report && (
+      {!isGenerating && report && activeTab === 'audit' && report.auditSummary && (
+        <div className="no-print">
+          <AuditFindingsPanel audit={report.auditSummary} />
+        </div>
+      )}
+
+      {!isGenerating && report && activeTab === 'document' && (
         <div className="space-y-8">
           {/* =============================================================== */}
           {/* PÁGINA 1: CAPA FORMAL DO BALANCETE (BORDA DUPLA + LOGO)         */}
@@ -723,12 +762,17 @@ export function PortraitReportPreview({
                                           /^(tipo|nat|natureza|grau|d\/c)$/i.test(
                                             colHeader.trim()
                                           );
+                                        const sideCodeMatch =
+                                          cIdx > 0 ? row.cells[cIdx - 1]?.trim().match(/^(\d+(?:\.\d+)*)$/) : null;
+                                        const cellIndentLevel = sideCodeMatch
+                                          ? Math.min((sideCodeMatch[1].match(/\./g) || []).length, 3)
+                                          : row.indentLevel;
                                         return (
                                           <td
                                             key={cIdx}
                                             style={
-                                              isDescCol && row.indentLevel > 0
-                                                ? { paddingLeft: `${8 + row.indentLevel * 5}px` }
+                                              isDescCol && cellIndentLevel > 0
+                                                ? { paddingLeft: `${8 + cellIndentLevel * 5}px` }
                                                 : undefined
                                             }
                                             className={`px-2 py-1.5 align-top ${
@@ -1450,14 +1494,11 @@ export function PortraitReportPreview({
           {/* =============================================================== */}
           {/* PARTE 5: CONTRACHEQUES (PRÓ-LABORE) DOS SÓCIOS                   */}
           {/* =============================================================== */}
-          {hasResponsibilityTerm && [
-            { name: 'JOSÉ WELINGTON LANDIM FILHO', role: 'Sócio Administrador', doc: 'CPF: 024.850.513-05' },
-            { name: 'ÍCARO QUEIROGA BARROS', role: 'Sócio / Responsável Técnico', doc: 'CPF: 033.064.433-52' },
-          ].map((partner, pIdx) => (
+          {hasResponsibilityTerm && (report.payrollSlips ?? []).map((slip, pIdx) => (
             <article
               key={pIdx}
               id={`contracheque-${pIdx + 1}`}
-              aria-label={`Contracheque de ${partner.name}`}
+              aria-label={`Contracheque de ${slip.beneficiary}`}
               className={`print-only-sheet print-page-break mx-auto w-full max-w-[794px] min-h-[1040px] rounded-sm border p-8 sm:p-11 shadow-sm flex flex-col justify-between ${styles.sheetBg} ${styles.sheetBorder}`}
             >
               <div>
@@ -1465,7 +1506,7 @@ export function PortraitReportPreview({
                   <p className={`text-xs font-semibold tracking-wide ${styles.kickerText}`}>
                     {report.companyName}
                     <span aria-hidden="true"> · </span>
-                    {report.periodLabel}
+                    {slip.competence || report.periodLabel}
                     <span aria-hidden="true"> · </span>
                     Demonstrativo de Pagamento
                   </p>
@@ -1480,16 +1521,18 @@ export function PortraitReportPreview({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2">
                     <div>
                       <span className="font-semibold text-[#52525B]">Sócio / Beneficiário: </span>
-                      <span className="font-bold text-[#18181B]">{partner.name}</span>
+                      <span className="font-bold text-[#18181B]">{slip.beneficiary}</span>
                     </div>
                     <div>
                       <span className="font-semibold text-[#52525B]">Cargo / Função: </span>
-                      <span className="text-[#18181B]">{partner.role}</span>
+                      <span className="text-[#18181B]">{slip.role}</span>
                     </div>
-                    <div>
-                      <span className="font-semibold text-[#52525B]">Documento: </span>
-                      <span className="font-[var(--font-mono)] text-[#18181B]">{partner.doc}</span>
-                    </div>
+                    {slip.cpf && (
+                      <div>
+                        <span className="font-semibold text-[#52525B]">CPF: </span>
+                        <span className="font-[var(--font-mono)] text-[#18181B]">{slip.cpf}</span>
+                      </div>
+                    )}
                     {extractedCnpj && (
                       <div>
                         <span className="font-semibold text-[#52525B]">CNPJ da Empresa: </span>
@@ -1497,6 +1540,11 @@ export function PortraitReportPreview({
                       </div>
                     )}
                   </div>
+                  {slip.sourceNote && (
+                    <p className="text-[11px] text-[#71717A] border-t border-[#E4E2DD] pt-2">
+                      {slip.sourceNote}
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-6 overflow-hidden rounded-md border border-[#E4E2DD]">
@@ -1513,24 +1561,39 @@ export function PortraitReportPreview({
                     <tbody className="divide-y divide-[#ECEAE4] bg-white tabular-nums">
                       <tr>
                         <td className="px-3 py-2 font-[var(--font-mono)] text-[#52525B]">001</td>
-                        <td className="px-3 py-2 font-medium text-[#18181B]">Pró-Labore Mensal (Remuneração da Gestão)</td>
+                        <td className="px-3 py-2 font-medium text-[#18181B]">Pró-Labore Bruto Mensal (Remuneração da Gestão)</td>
                         <td className="px-3 py-2 text-center font-[var(--font-mono)] text-[#52525B]">1,00</td>
-                        <td className="px-3 py-2 text-right font-[var(--font-mono)] font-semibold text-[#18181B]">1.441,80</td>
+                        <td className="px-3 py-2 text-right font-[var(--font-mono)] font-semibold text-[#18181B]">
+                          {formatPtBrNumber(slip.grossAmount)}
+                        </td>
                         <td className="px-3 py-2 text-right font-[var(--font-mono)] text-[#71717A]">—</td>
                       </tr>
                       <tr>
                         <td className="px-3 py-2 font-[var(--font-mono)] text-[#52525B]">201</td>
-                        <td className="px-3 py-2 font-medium text-[#18181B]">Contribuição INSS Retida (GPS / DARF)</td>
+                        <td className="px-3 py-2 font-medium text-[#18181B]">{slip.inssRateLabel} (GPS / DARF)</td>
                         <td className="px-3 py-2 text-center font-[var(--font-mono)] text-[#52525B]">11,0%</td>
                         <td className="px-3 py-2 text-right font-[var(--font-mono)] text-[#71717A]">—</td>
-                        <td className="px-3 py-2 text-right font-[var(--font-mono)] font-semibold text-[#B91C1C]">178,31</td>
+                        <td className="px-3 py-2 text-right font-[var(--font-mono)] font-semibold text-[#B91C1C]">
+                          {formatPtBrNumber(slip.inssDeducted)}
+                        </td>
                       </tr>
+                      {slip.irrfDeducted > 0 && (
+                        <tr>
+                          <td className="px-3 py-2 font-[var(--font-mono)] text-[#52525B]">202</td>
+                          <td className="px-3 py-2 font-medium text-[#18181B]">IRRF Retido na Fonte</td>
+                          <td className="px-3 py-2 text-center font-[var(--font-mono)] text-[#52525B]">Tabela RFB</td>
+                          <td className="px-3 py-2 text-right font-[var(--font-mono)] text-[#71717A]">—</td>
+                          <td className="px-3 py-2 text-right font-[var(--font-mono)] font-semibold text-[#B91C1C]">
+                            {formatPtBrNumber(slip.irrfDeducted)}
+                          </td>
+                        </tr>
+                      )}
                       <tr className="bg-[#F6F5F2] font-semibold text-[#18181B]">
                         <td colSpan={3} className="px-3 py-2.5">
-                          TOTAL LÍQUIDO A RECEBER
+                          TOTAL LÍQUIDO A RECEBER (CREDITADO EM CONTA)
                         </td>
                         <td colSpan={2} className="px-3 py-2.5 text-right font-[var(--font-mono)] text-sm text-[#15803D]">
-                          R$ 1.263,49
+                          {formatBrl(slip.netAmount)}
                         </td>
                       </tr>
                     </tbody>
@@ -1549,11 +1612,13 @@ export function PortraitReportPreview({
                   <div className="mt-12 max-w-xs mx-auto text-center">
                     <div className="border-t border-[#3F3F46] pt-2">
                       <p className="text-[11px] font-bold uppercase tracking-tight text-[#18181B]">
-                        {accountantConfig.name || 'MARCIO DOUGLAS SILVA DE SOUSA'}
+                        {accountantConfig.name || 'Contador Responsável'}
                       </p>
-                      <p className="mt-0.5 font-[var(--font-mono)] text-[10px] text-[#52525B]">
-                        {accountantConfig.crc || 'CRC/CE 029771/O-3'}
-                      </p>
+                      {accountantConfig.crc && (
+                        <p className="mt-0.5 font-[var(--font-mono)] text-[10px] text-[#52525B]">
+                          {accountantConfig.crc}
+                        </p>
+                      )}
                       <p className="mt-0.5 text-[10.5px] font-medium text-[#52525B]">
                         {accountantConfig.role || 'Contador Responsável'}
                       </p>
@@ -1565,7 +1630,7 @@ export function PortraitReportPreview({
                   <span>
                     {report.companyName} · {report.periodLabel}
                   </span>
-                  <span>Contracheque / Pró-Labore ({partner.name})</span>
+                  <span>Contracheque / Pró-Labore ({slip.beneficiary})</span>
                 </footer>
               </div>
             </article>

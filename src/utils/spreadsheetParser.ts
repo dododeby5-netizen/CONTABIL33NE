@@ -2,6 +2,8 @@ import * as XLSX from 'xlsx';
 import type { CellValue, ParsedSheet, WorkbookData } from '../types/accounting';
 import { evaluateUncachedFormulas } from './excelFormulaEvaluator';
 import { reconcileWorkbookSheets } from './accountingWorkbookReconciler';
+import { computeAccountingTruth } from '../engine/accountingTruth';
+import { runAccountingAudit } from '../engine/accountingAuditor';
 
 function shiftFormulaRef(formula: string, baseAddr: string, targetAddr: string): string {
   const base = XLSX.utils.decode_cell(baseAddr);
@@ -20,12 +22,39 @@ function shiftFormulaRef(formula: string, baseAddr: string, targetAddr: string):
   });
 }
 
-function recoverSharedFormulasFromXlsx(buffer: ArrayBuffer, workbook: XLSX.WorkBook): void {
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#39;/g, "'");
+}
+
+function recoverXmlFormulasFromXlsx(buffer: ArrayBuffer, workbook: XLSX.WorkBook): void {
   try {
     const cfb = (XLSX as unknown as { CFB?: { read: Function; find: Function } }).CFB;
     if (!cfb) return;
     const pkg = cfb.read(new Uint8Array(buffer), { type: 'array' });
     const decoder = new TextDecoder('utf-8');
+
+    const assignFormula = (ws: XLSX.WorkSheet, addr: string, formula: string) => {
+      const cleanFormula = decodeXmlEntities(formula.trim());
+      if (!cleanFormula) return;
+      if (!ws[addr]) {
+        ws[addr] = { t: 'n', v: 0, f: cleanFormula };
+      } else if (!ws[addr].f) {
+        ws[addr].f = cleanFormula;
+      }
+      const pos = XLSX.utils.decode_cell(addr);
+      if (ws['!ref']) {
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        if (pos.r > range.e.r) range.e.r = pos.r;
+        if (pos.c > range.e.c) range.e.c = pos.c;
+        ws['!ref'] = XLSX.utils.encode_range(range);
+      }
+    };
 
     workbook.SheetNames.forEach((sheetName, idx) => {
       const ws = workbook.Sheets[sheetName];
@@ -33,28 +62,25 @@ function recoverSharedFormulasFromXlsx(buffer: ArrayBuffer, workbook: XLSX.WorkB
       const entry = cfb.find(pkg, `/xl/worksheets/sheet${idx + 1}.xml`);
       if (!entry?.content) return;
       const xml = decoder.decode(entry.content);
-      if (!xml.includes('t="shared"')) return;
 
-      const masters = new Map<string, { formula: string; baseAddr: string }>();
-      const masterRegex = /<c[^>]*\sr="([A-Z]+\d+)"[^>]*>[\s\S]*?<f[^>]*t="shared"[^>]*si="(\d+)"[^>]*>([^<]+)<\/f>/g;
+      const regularRegex = /<c[^>]*\sr="([A-Z]+\d+)"[^>]*>[\s\S]*?<f(?:\s+[^>]*)?>([^<]+)<\/f>/g;
       let m: RegExpExecArray | null;
-      while ((m = masterRegex.exec(xml)) !== null) {
-        masters.set(m[2], { baseAddr: m[1], formula: m[3] });
+      while ((m = regularRegex.exec(xml)) !== null) {
+        assignFormula(ws, m[1], m[2]);
       }
 
-      if (masters.size === 0) return;
+      if (xml.includes('t="shared"')) {
+        const masters = new Map<string, { formula: string; baseAddr: string }>();
+        const masterRegex = /<c[^>]*\sr="([A-Z]+\d+)"[^>]*>[\s\S]*?<f[^>]*t="shared"[^>]*si="(\d+)"[^>]*>([^<]+)<\/f>/g;
+        while ((m = masterRegex.exec(xml)) !== null) {
+          masters.set(m[2], { baseAddr: m[1], formula: decodeXmlEntities(m[3]) });
+        }
 
-      const childRegex = /<c[^>]*\sr="([A-Z]+\d+)"[^>]*>[\s\S]*?<f[^>]*t="shared"[^>]*si="(\d+)"[^>]*>(?:\s*<\/f>|\/>)/g;
-      while ((m = childRegex.exec(xml)) !== null) {
-        const addr = m[1];
-        const si = m[2];
-        const master = masters.get(si);
-        if (!master) continue;
-        const shifted = shiftFormulaRef(master.formula, master.baseAddr, addr);
-        if (!ws[addr]) {
-          ws[addr] = { t: 'n', v: 0, f: shifted };
-        } else if (!ws[addr].f) {
-          ws[addr].f = shifted;
+        const childRegex = /<c[^>]*\sr="([A-Z]+\d+)"[^>]*>[\s\S]*?<f[^>]*t="shared"[^>]*si="(\d+)"[^>]*>(?:\s*<\/f>|\/>)/g;
+        while ((m = childRegex.exec(xml)) !== null) {
+          const master = masters.get(m[2]);
+          if (!master) continue;
+          assignFormula(ws, m[1], shiftFormulaRef(master.formula, master.baseAddr, m[1]));
         }
       }
     });
@@ -253,7 +279,7 @@ export async function parseSpreadsheetFile(file: File): Promise<WorkbookData> {
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
 
-  recoverSharedFormulasFromXlsx(buffer, workbook);
+  recoverXmlFormulasFromXlsx(buffer, workbook);
 
   // Evaluate any Excel formulas whose cached value was left blank by export scripts
   evaluateUncachedFormulas(workbook);
@@ -269,7 +295,10 @@ export async function parseSpreadsheetFile(file: File): Promise<WorkbookData> {
     });
     const parsed = sheetRowsToParsedSheet(sheetName, matrix, idx);
     if (parsed) {
-      rawSheets.push(parsed);
+      rawSheets.push({
+        ...parsed,
+        rawRowsBeforeReconciliation: parsed.rows.map((r) => [...r]),
+      });
     }
   });
 
@@ -277,12 +306,17 @@ export async function parseSpreadsheetFile(file: File): Promise<WorkbookData> {
     throw new Error('Não encontramos tabelas ou valores preenchidos dentro desta planilha.');
   }
 
-  const sheets = reconcileWorkbookSheets(rawSheets);
+  const sheets = reconcileWorkbookSheets(rawSheets, file.name);
+  const truth = computeAccountingTruth(sheets, file.name);
+  const auditSummary = runAccountingAudit(sheets, truth);
 
   return {
     fileName: file.name,
     sourceType: 'file',
     sheets,
+    parsedAt: new Date().toISOString(),
+    auditSummary,
+    companyMetadata: truth.company,
   };
 }
 
