@@ -311,7 +311,8 @@ function getNaturalBalance(code: string, debits: number, credits: number): { bal
 
 function buildAccountBalances(
   plan: Map<string, PlanAccount>,
-  entries: LedgerEntry[]
+  entries: LedgerEntry[],
+  priorBalances?: Map<string, number>
 ): Map<string, AccountBalance> {
   const map = new Map<string, AccountBalance>();
 
@@ -360,6 +361,19 @@ function buildAccountBalances(
     return !hasChild;
   });
 
+  if (priorBalances && priorBalances.size > 0) {
+    for (const code of analyticalCodes) {
+      const prior = priorBalances.get(code);
+      if (!prior) continue;
+      const acc = map.get(code)!;
+      if (prior > 0) {
+        acc.debits = round2(acc.debits + prior);
+      } else {
+        acc.credits = round2(acc.credits + Math.abs(prior));
+      }
+    }
+  }
+
   const parentCodes = Array.from(map.keys()).filter((code) =>
     analyticalCodes.some((child) => child !== code && child.startsWith(`${code}.`))
   );
@@ -394,7 +408,60 @@ function buildAccountBalances(
   return map;
 }
 
-function summarizeCashFlow(entries: LedgerEntry[], totalCashBalance: number): CashFlowBreakdown {
+function extractPriorBalancesFromBalancete(sheets: ParsedSheet[]): Map<string, number> {
+  const priorMap = new Map<string, number>();
+  for (const sheet of sheets) {
+    const isBalancete =
+      /balancete/i.test(sheet.name) ||
+      sheet.rows.some((r) => r.some((c) => /balancete\s+de\s+verifica/i.test(String(c ?? ''))));
+    if (!isBalancete) continue;
+
+    let codeCol = -1;
+    let priorCol = -1;
+    let headerIdx = -1;
+    for (let r = 0; r < sheet.rows.length; r++) {
+      const row = sheet.rows[r];
+      const cIdx = row.findIndex((c) => /^c[oó]digo$/i.test(String(c ?? '').trim()));
+      const pIdx = row.findIndex((c) => /saldo\s+anterior/i.test(String(c ?? '').trim()));
+      if (cIdx !== -1 && pIdx !== -1) {
+        codeCol = cIdx;
+        priorCol = pIdx;
+        headerIdx = r;
+        break;
+      }
+    }
+    if (headerIdx === -1) continue;
+
+    for (let r = headerIdx + 1; r < sheet.rows.length; r++) {
+      const row = sheet.rows[r];
+      const code = String(row[codeCol] ?? '').trim();
+      if (!/^\d+(\.\d+)+$/.test(code)) continue;
+      const rawVal = row[priorCol];
+      if (rawVal === null || rawVal === undefined || rawVal === '') continue;
+      const num =
+        typeof rawVal === 'number'
+          ? rawVal
+          : Number(
+              String(rawVal)
+                .replace(/R\$\s*/gi, '')
+                .replace(/\./g, '')
+                .replace(',', '.')
+                .trim()
+            );
+      if (Number.isFinite(num) && num !== 0) {
+        priorMap.set(code, round2(num));
+      }
+    }
+    if (priorMap.size > 0) break;
+  }
+  return priorMap;
+}
+
+function summarizeCashFlow(
+  entries: LedgerEntry[],
+  totalCashBalance: number,
+  initialCash = 0
+): CashFlowBreakdown {
   let customerReceipts = 0;
   let financialIncome = 0;
   let proLaborePaid = 0;
@@ -459,7 +526,6 @@ function summarizeCashFlow(entries: LedgerEntry[], totalCashBalance: number): Ca
     capitalPaidIn + shareholderLoanIn + shareholderWithdrawals + otherFinancingCash
   );
   const netChange = round2(operatingTotal + investingTotal + financingTotal);
-  const initialCash = 0;
   const finalCash = entries.length > 0 ? round2(initialCash + netChange) : totalCashBalance;
 
   return {
@@ -526,7 +592,11 @@ function collectGroupMethod(entries: LedgerEntry[], code: string): string {
   return methods.slice(0, 2).join(' / ');
 }
 
-export function computeAccountingTruth(sheets: ParsedSheet[], fileName: string): AccountingTruth {
+export function computeAccountingTruth(
+  sheets: ParsedSheet[],
+  fileName: string,
+  priorBalances?: Map<string, number>
+): AccountingTruth {
   const plan = parsePlanAccounts(findSheetByPattern(sheets, /plano\s*de\s*contas/i));
   const ledgerSheet = findSheetByPattern(sheets, /raz[ãa]o|di[aá]rio/i);
   const ledgerEntries = parseLedgerEntries(ledgerSheet);
@@ -537,7 +607,7 @@ export function computeAccountingTruth(sheets: ParsedSheet[], fileName: string):
   const ledgerTotalCredits = ledgerTotalDebits;
   const doubleEntryBalanced = ledgerEntries.every((e) => Boolean(e.debitCode && e.creditCode));
 
-  const accountBalances = buildAccountBalances(plan, ledgerEntries);
+  const accountBalances = buildAccountBalances(plan, ledgerEntries, priorBalances);
 
   const leafAccounts = Array.from(accountBalances.values()).filter(
     (acc) => !Array.from(accountBalances.keys()).some((other) => other !== acc.code && other.startsWith(`${acc.code}.`))
@@ -663,7 +733,15 @@ export function computeAccountingTruth(sheets: ParsedSheet[], fileName: string):
   const totalLiabilitiesAndEquity = round2(currentLiabilities + totalEquity);
 
   // DFC
-  const dfc = summarizeCashFlow(ledgerEntries, totalCash);
+  let initialCash = 0;
+  if (priorBalances) {
+    for (const [code, val] of priorBalances.entries()) {
+      if (code.startsWith('1.1.1.')) {
+        initialCash = round2(initialCash + val);
+      }
+    }
+  }
+  const dfc = summarizeCashFlow(ledgerEntries, totalCash, initialCash);
 
   // Partners list
   const partnerItems: PartnerSummary[] = [

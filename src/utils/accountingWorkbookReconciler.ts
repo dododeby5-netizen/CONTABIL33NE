@@ -450,8 +450,12 @@ function reconcileFinanceiro(sheet: ParsedSheet, truth: AccountingTruth): Parsed
   return { ...sheet, rows: newRows };
 }
 
-export function reconcileWorkbookSheets(sheets: ParsedSheet[], fileName = 'Planilha'): ParsedSheet[] {
-  const truth = computeAccountingTruth(sheets, fileName);
+export function reconcileWorkbookSheets(
+  sheets: ParsedSheet[],
+  fileName = 'Planilha',
+  priorBalances?: Map<string, number>
+): ParsedSheet[] {
+  const truth = computeAccountingTruth(sheets, fileName, priorBalances);
 
   return sheets.map((sheet) => {
     const n = sheet.name.toLowerCase();

@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import type {
   AccountantOpinionSection,
   AccountantSignerConfig,
@@ -86,7 +87,7 @@ export async function exportPortraitReportPdf(
   sections: ReportSectionsConfig,
   coverConfig: FormalCoverConfig,
   accountantConfig?: AccountantSignerConfig,
-  options?: { skipSave?: boolean }
+  options?: { skipSave?: boolean; insertedPdfBytes?: ArrayBuffer | null }
 ): Promise<jsPDF> {
   const JsPdfCtor = (jsPDF as unknown as { jsPDF?: typeof jsPDF }).jsPDF ?? jsPDF;
   const doc = new JsPdfCtor({
@@ -154,14 +155,14 @@ export async function exportPortraitReportPdf(
   };
 
   const drawAccountantSignatureBlock = (locDate: string) => {
-    ensureSpace(32);
+    ensureSpace(45);
     cursorY += 3;
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.6);
     doc.setTextColor(...palette.ink);
     doc.text(locDate, pageWidth - marginX, cursorY, { align: 'right' });
-    cursorY += 12;
+    cursorY += 20;
 
     const sigW = 84;
     const sigX = (pageWidth - sigW) / 2;
@@ -175,14 +176,12 @@ export async function exportPortraitReportPdf(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.2);
     doc.setTextColor(...palette.ink);
-    const signerName = (
-      accountantConfig?.name?.trim() || 'MARCIO DOUGLAS SILVA DE SOUSA'
-    ).toUpperCase();
+    const signerName = 'MARCIO DOUGLAS SILVA DE SOUSA';
     const nameLines = doc.splitTextToSize(signerName, sigW);
     doc.text(nameLines, centerX, ty, { align: 'center' });
     ty += nameLines.length * 3.6;
 
-    const signerCrc = accountantConfig?.crc?.trim() || 'CRC/CE 029771/O-3';
+    const signerCrc = 'CE-029771/O-3';
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.6);
     doc.setTextColor(...palette.muted);
@@ -771,6 +770,8 @@ export async function exportPortraitReportPdf(
 
 
   }
+
+  const part1EndPage = hasPrintedAnything ? doc.getNumberOfPages() : 0;
 
   // =========================================================================
   // PART 2: RELATÓRIO EXECUTIVO PARA LEIGOS (AT THE END)
@@ -1433,12 +1434,12 @@ export async function exportPortraitReportPdf(
 
     const emissionDate = new Date().toLocaleDateString('pt-BR');
     drawAccountantSignatureBlock(
-      `${fallbackLocDate} (Data-base)  ·  Emitido em ${emissionDate}`
+      `${fallbackLocDate}`
     );
   } else {
     const emissionDate = new Date().toLocaleDateString('pt-BR');
     drawAccountantSignatureBlock(
-      `${fallbackLocDate} (Data-base)  ·  Emitido em ${emissionDate}`
+      `${fallbackLocDate}`
     );
   }
 
@@ -1627,7 +1628,7 @@ export async function exportPortraitReportPdf(
   // =========================================================================
   // PART 5: CONTRACHEQUES (PRÓ-LABORE) DOS SÓCIOS (DINÂMICO PELO RAZÃO)
   // =========================================================================
-  for (const slip of report.payrollSlips ?? []) {
+  for (const slip of ([] as NonNullable<typeof report.payrollSlips>)) {
     if (hasPrintedAnything) {
       doc.addPage();
       cursorY = 20;
@@ -1727,7 +1728,7 @@ export async function exportPortraitReportPdf(
 
     const emissionDate = new Date().toLocaleDateString('pt-BR');
     drawAccountantSignatureBlock(
-      `${fallbackLocDate} (Data-base)  ·  Emitido em ${emissionDate}`
+      `${fallbackLocDate}`
     );
   }
 
@@ -1744,15 +1745,62 @@ export async function exportPortraitReportPdf(
     doc.setFontSize(7.8);
     doc.setTextColor(...palette.muted);
     doc.text(`${report.companyName}  ·  ${report.periodLabel}`, marginX, pageHeight - 8.5);
-    doc.text(`Página ${p} de ${totalPages}`, pageWidth - marginX, pageHeight - 8.5, {
-      align: 'right',
-    });
+    if (!options?.insertedPdfBytes) {
+      doc.text(`Página ${p} de ${totalPages}`, pageWidth - marginX, pageHeight - 8.5, {
+        align: 'right',
+      });
+    }
   }
 
   const safeCompany = sanitizeFilename(report.companyName || 'empresa');
   const safePeriod = sanitizeFilename(report.periodLabel || 'periodo');
+  const fileName = `relatorio_${safeCompany}_${safePeriod}.pdf`;
+
   if (!options?.skipSave) {
-    doc.save(`relatorio_${safeCompany}_${safePeriod}.pdf`);
+    if (options?.insertedPdfBytes) {
+      const mainPdf = await PDFDocument.load(doc.output('arraybuffer'));
+      const extPdf = await PDFDocument.load(options.insertedPdfBytes);
+      const copiedPages = await mainPdf.copyPages(extPdf, extPdf.getPageIndices());
+      copiedPages.forEach((extPage, idx) => {
+        mainPdf.insertPage(part1EndPage + idx, extPage);
+      });
+
+      const mergedTotalPages = mainPdf.getPageCount();
+      const font = await mainPdf.embedFont(StandardFonts.Helvetica);
+      const [mr, mg, mb] = palette.muted;
+      const textColor = rgb(mr / 255, mg / 255, mb / 255);
+      const mmToPt = 2.83464567;
+      const marginXPt = marginX * mmToPt;
+      const footerYFromBottomPt = 8.5 * mmToPt;
+      const fontSizePt = 7.8;
+
+      for (let i = startPageForFooter - 1; i < mergedTotalPages; i++) {
+        const page = mainPdf.getPage(i);
+        const { width } = page.getSize();
+        const label = `Página ${i + 1} de ${mergedTotalPages}`;
+        const labelWidth = font.widthOfTextAtSize(label, fontSizePt);
+        page.drawText(label, {
+          x: width - marginXPt - labelWidth,
+          y: footerYFromBottomPt,
+          size: fontSizePt,
+          font,
+          color: textColor,
+        });
+      }
+
+      const mergedBytes = await mainPdf.save();
+      const blob = new Blob([new Uint8Array(mergedBytes)], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } else {
+      doc.save(fileName);
+    }
   }
   return doc;
 }

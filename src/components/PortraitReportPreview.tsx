@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Printer, FileText, ShieldCheck } from 'lucide-react';
+import { Download, Printer, FileText, ShieldCheck, Pencil, Check, FilePlus2, X, Save } from 'lucide-react';
+import type { SavedClosing } from '../utils/localClosingStorage';
 import { AuditFindingsPanel } from './AuditFindingsPanel';
+import { EditableText } from './EditableText';
 import { formatBrl, formatPtBrNumber } from '../utils/numberFormat';
 import type {
   AccountantOpinionSection,
@@ -32,6 +34,14 @@ interface PortraitReportPreviewProps {
   onPrintPdf: () => void;
   onLoadDefaultSample: () => void;
   onRetry: () => void;
+  onUpdateReportField?: <K extends keyof LaymanReport>(key: K, value: LaymanReport[K]) => void;
+  insertedPdfName?: string | null;
+  onSelectInsertedPdf?: (file: File) => void;
+  onClearInsertedPdf?: () => void;
+  savedClosings?: SavedClosing[];
+  selectedClosingId?: string;
+  onSelectClosingId?: (id: string) => void;
+  onSaveClosing?: () => void;
 }
 
 const THEME_STYLES: Record<
@@ -125,6 +135,14 @@ export function PortraitReportPreview({
   onPrintPdf,
   onLoadDefaultSample,
   onRetry,
+  onUpdateReportField,
+  insertedPdfName,
+  onSelectInsertedPdf,
+  onClearInsertedPdf,
+  savedClosings,
+  selectedClosingId,
+  onSelectClosingId,
+  onSaveClosing,
 }: PortraitReportPreviewProps) {
   const styles = THEME_STYLES[theme];
   const formattedSheets = useMemo(
@@ -134,6 +152,8 @@ export function PortraitReportPreview({
 
   const [cleanedLogoUrl, setCleanedLogoUrl] = useState<string>(coverConfig.logoUrl);
   const [activeTab, setActiveTab] = useState<'document' | 'audit'>('document');
+  const [isEditingTexts, setIsEditingTexts] = useState(false);
+  const [justSavedClosing, setJustSavedClosing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -229,6 +249,106 @@ export function PortraitReportPreview({
             >
               Ir para o Relatório Executivo Financeiro ↓
             </a>
+          )}
+          {onSelectClosingId && savedClosings && savedClosings.length > 0 && (
+            <select
+              value={selectedClosingId ?? ''}
+              onChange={(e) => onSelectClosingId(e.target.value)}
+              title="Partir de um fechamento anterior (modo cumulativo)"
+              className="rounded-lg border border-[#D4D2CC] bg-white px-2.5 py-2 text-xs font-medium text-[#18181B] focus:border-[#1B365D] focus:outline-none cursor-pointer"
+            >
+              <option value="">Período isolado (sem saldo anterior)</option>
+              {savedClosings.map((c) => (
+                <option key={c.id} value={c.id}>
+                  Partir de: {c.periodLabel}
+                </option>
+              ))}
+            </select>
+          )}
+          {report && onSaveClosing && activeTab === 'document' && (
+            <button
+              type="button"
+              onClick={() => {
+                onSaveClosing();
+                setJustSavedClosing(true);
+                setTimeout(() => setJustSavedClosing(false), 2500);
+              }}
+              title="Salvar fechamento deste período na Base Local para usar no próximo mês"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                justSavedClosing
+                  ? 'border-[#15803D] bg-[#F0FDF4] text-[#15803D]'
+                  : 'border-[#D4D2CC] bg-white text-[#18181B] hover:bg-[#FAF9F7]'
+              }`}
+            >
+              {justSavedClosing ? (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Fechamento Salvo</span>
+                </>
+              ) : (
+                <>
+                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Salvar Fechamento</span>
+                </>
+              )}
+            </button>
+          )}
+          {report && onSelectInsertedPdf && activeTab === 'document' && (
+            insertedPdfName ? (
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#1B365D]/30 bg-[#EFF6FF] px-3 py-1.5 text-xs font-medium text-[#1B365D]">
+                <FilePlus2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="max-w-[140px] truncate" title={`PDF inserido entre DFC e Relatório Executivo: ${insertedPdfName}`}>
+                  {insertedPdfName}
+                </span>
+                <button
+                  type="button"
+                  onClick={onClearInsertedPdf}
+                  title="Remover PDF inserido"
+                  className="ml-0.5 rounded p-0.5 hover:bg-[#DBEAFE] cursor-pointer"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4D2CC] bg-white px-3.5 py-2 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#FAF9F7] cursor-pointer whitespace-nowrap" title="Inserir PDF entre DFC (Método Direto) e Relatório Executivo Financeiro">
+                <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Inserir PDF</span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) onSelectInsertedPdf(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )
+          )}
+          {report && onUpdateReportField && activeTab === 'document' && (
+            <button
+              type="button"
+              disabled={isGenerating}
+              onClick={() => setIsEditingTexts((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                isEditingTexts
+                  ? 'border-[#15803D] bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]'
+                  : 'border-[#D4D2CC] bg-white text-[#18181B] hover:bg-[#FAF9F7]'
+              }`}
+            >
+              {isEditingTexts ? (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Concluir Edição</span>
+                </>
+              ) : (
+                <>
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Editar Textos</span>
+                </>
+              )}
+            </button>
           )}
           <button
             type="button"
@@ -828,13 +948,17 @@ export function PortraitReportPreview({
                 <span aria-hidden="true"> · </span>
                 Relatório Executivo Financeiro
               </p>
-              <h1
+              <EditableText
+                isEditing={isEditingTexts}
+                as="h1"
+                value={
+                  !report.reportTitle || /para leigos/i.test(report.reportTitle)
+                    ? 'Relatório Executivo Financeiro — Fase de Estruturação'
+                    : report.reportTitle
+                }
+                onChange={(val) => onUpdateReportField?.('reportTitle', val)}
                 className={`mt-5 text-2xl sm:text-[28px] font-semibold leading-tight text-balance ${styles.titleFont} ${styles.titleText}`}
-              >
-                {!report.reportTitle || /para leigos/i.test(report.reportTitle)
-                  ? 'Relatório Executivo Financeiro — Fase de Estruturação'
-                  : report.reportTitle}
-              </h1>
+              />
             </header>
 
             {/* DIAGNÓSTICO RÁPIDO */}
@@ -842,7 +966,12 @@ export function PortraitReportPreview({
               <p className={`text-xs font-semibold ${getHealthText(report.healthLevel).colorClass}`}>
                 {getHealthText(report.healthLevel).label}
               </p>
-              <p className="mt-1.5 text-sm leading-snug text-[#18181B]">{report.healthVerdict}</p>
+              <EditableText
+                isEditing={isEditingTexts}
+                value={report.healthVerdict}
+                onChange={(val) => onUpdateReportField?.('healthVerdict', val)}
+                className="mt-1.5 text-sm leading-snug text-[#18181B]"
+              />
             </div>
 
             {/* 4 INDICADORES CHAVE */}
@@ -858,7 +987,16 @@ export function PortraitReportPreview({
                       className="rounded-lg border border-[#E4E2DD] bg-white p-4 flex flex-col justify-between"
                     >
                       <div>
-                        <p className="text-xs font-medium text-[#71717A]">{kpi.label}</p>
+                        <EditableText
+                          isEditing={isEditingTexts}
+                          value={kpi.label}
+                          onChange={(val) => {
+                            const next = [...report.kpis];
+                            next[idx] = { ...next[idx], label: val };
+                            onUpdateReportField?.('kpis', next);
+                          }}
+                          className="text-xs font-medium text-[#71717A]"
+                        />
                         <p
                           className={`mt-1.5 font-[var(--font-mono)] text-xl font-semibold tabular-nums ${getSentimentClass(
                             kpi.sentiment
@@ -866,13 +1004,28 @@ export function PortraitReportPreview({
                         >
                           {kpi.valueFormatted}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-medium text-[#71717A]">
-                          {kpi.variationLabel}
-                        </p>
+                        <EditableText
+                          isEditing={isEditingTexts}
+                          value={kpi.variationLabel}
+                          onChange={(val) => {
+                            const next = [...report.kpis];
+                            next[idx] = { ...next[idx], variationLabel: val };
+                            onUpdateReportField?.('kpis', next);
+                          }}
+                          className="mt-0.5 text-[11px] font-medium text-[#71717A]"
+                        />
                       </div>
-                      <p className="mt-3 border-t border-[#F4F3EF] pt-2.5 text-xs leading-relaxed text-[#3F3F46]">
-                        {kpi.laymanExplanation}
-                      </p>
+                      <EditableText
+                        isEditing={isEditingTexts}
+                        multiline
+                        value={kpi.laymanExplanation}
+                        onChange={(val) => {
+                          const next = [...report.kpis];
+                          next[idx] = { ...next[idx], laymanExplanation: val };
+                          onUpdateReportField?.('kpis', next);
+                        }}
+                        className="mt-3 border-t border-[#F4F3EF] pt-2.5 text-xs leading-relaxed text-[#3F3F46]"
+                      />
                     </div>
                   ))}
                 </div>
@@ -887,16 +1040,22 @@ export function PortraitReportPreview({
                 </h2>
                 <div className="mt-3 space-y-3.5 max-w-[68ch] text-[14.5px] leading-[1.7] text-[#27272A]">
                   {report.executiveSummary.map((paragraph, pIdx) => (
-                    <p
+                    <EditableText
                       key={pIdx}
+                      isEditing={isEditingTexts}
+                      multiline
+                      value={paragraph}
+                      onChange={(val) => {
+                        const next = [...report.executiveSummary];
+                        next[pIdx] = val;
+                        onUpdateReportField?.('executiveSummary', next);
+                      }}
                       className={
-                        pIdx === 0 && theme === 'editorial'
+                        !isEditingTexts && pIdx === 0 && theme === 'editorial'
                           ? 'first-letter:font-[var(--font-display)] first-letter:text-4xl first-letter:font-semibold first-letter:float-left first-letter:mr-2.5 first-letter:leading-none first-letter:text-[#1C1917]'
                           : ''
                       }
-                    >
-                      {paragraph}
-                    </p>
+                    />
                   ))}
                 </div>
               </section>
@@ -1174,7 +1333,18 @@ export function PortraitReportPreview({
                             <span aria-hidden="true" className="text-[#15803D]">
                               •
                             </span>
-                            <span>{item}</span>
+                            <div className="flex-1">
+                              <EditableText
+                                isEditing={isEditingTexts}
+                                as="span"
+                                value={item}
+                                onChange={(val) => {
+                                  const next = [...report.whatWentWell];
+                                  next[i] = val;
+                                  onUpdateReportField?.('whatWentWell', next);
+                                }}
+                              />
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -1190,7 +1360,18 @@ export function PortraitReportPreview({
                             <span aria-hidden="true" className="text-[#B45309]">
                               •
                             </span>
-                            <span>{item}</span>
+                            <div className="flex-1">
+                              <EditableText
+                                isEditing={isEditingTexts}
+                                as="span"
+                                value={item}
+                                onChange={(val) => {
+                                  const next = [...report.attentionPoints];
+                                  next[i] = val;
+                                  onUpdateReportField?.('attentionPoints', next);
+                                }}
+                              />
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -1208,7 +1389,18 @@ export function PortraitReportPreview({
                             <span aria-hidden="true" className="text-[#1B365D]">
                               •
                             </span>
-                            <span>{item}</span>
+                            <div className="flex-1">
+                              <EditableText
+                                isEditing={isEditingTexts}
+                                as="span"
+                                value={item}
+                                onChange={(val) => {
+                                  const next = [...report.nextSteps];
+                                  next[i] = val;
+                                  onUpdateReportField?.('nextSteps', next);
+                                }}
+                              />
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -1314,20 +1506,39 @@ export function PortraitReportPreview({
                       <span aria-hidden="true"> · </span>
                       Parecer Contábil
                     </p>
-                    <h2
+                    <EditableText
+                      isEditing={isEditingTexts}
+                      as="h2"
+                      value={opinion.title}
+                      onChange={(val) =>
+                        onUpdateReportField?.('accountantOpinion', { ...opinion, title: val })
+                      }
                       className={`mt-5 text-2xl sm:text-[24px] font-semibold leading-tight text-balance ${styles.titleFont} ${styles.titleText}`}
-                    >
-                      {opinion.title}
-                    </h2>
+                    />
                   </header>
 
                   <div className={`mt-4 rounded-lg border px-4 py-3 ${styles.surfaceBg}`}>
-                    <span className="inline-block rounded-sm bg-[#15803D] px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-white">
-                      {opinion.statusBadge || 'Contas Regulares'}
-                    </span>
-                    <p className="mt-2 text-[13px] leading-relaxed text-[#18181B]">
-                      {opinion.openingDeclaration}
-                    </p>
+                    <EditableText
+                      isEditing={isEditingTexts}
+                      as="span"
+                      value={opinion.statusBadge || 'Contas Regulares'}
+                      onChange={(val) =>
+                        onUpdateReportField?.('accountantOpinion', { ...opinion, statusBadge: val })
+                      }
+                      className="inline-block rounded-sm bg-[#15803D] px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-white"
+                    />
+                    <EditableText
+                      isEditing={isEditingTexts}
+                      multiline
+                      value={opinion.openingDeclaration}
+                      onChange={(val) =>
+                        onUpdateReportField?.('accountantOpinion', {
+                          ...opinion,
+                          openingDeclaration: val,
+                        })
+                      }
+                      className="mt-2 text-[13px] leading-relaxed text-[#18181B]"
+                    />
                   </div>
 
                   <section className="mt-5 space-y-2.5 max-w-[68ch] text-[13px] leading-[1.58] text-[#27272A]">
@@ -1335,7 +1546,20 @@ export function PortraitReportPreview({
                       Fundamentação Técnica e Exame das Contas
                     </h3>
                     {opinion.technicalParagraphs.slice(0, 3).map((para, pIdx) => (
-                      <p key={pIdx}>{para}</p>
+                      <EditableText
+                        key={pIdx}
+                        isEditing={isEditingTexts}
+                        multiline
+                        value={para}
+                        onChange={(val) => {
+                          const next = [...opinion.technicalParagraphs];
+                          next[pIdx] = val;
+                          onUpdateReportField?.('accountantOpinion', {
+                            ...opinion,
+                            technicalParagraphs: next,
+                          });
+                        }}
+                      />
                     ))}
                   </section>
 
@@ -1350,7 +1574,21 @@ export function PortraitReportPreview({
                             <span aria-hidden="true" className="font-bold text-[#15803D]">
                               ✓
                             </span>
-                            <span>{item}</span>
+                            <div className="flex-1">
+                              <EditableText
+                                isEditing={isEditingTexts}
+                                as="span"
+                                value={item}
+                                onChange={(val) => {
+                                  const next = [...opinion.verificationChecklist];
+                                  next[cIdx] = val;
+                                  onUpdateReportField?.('accountantOpinion', {
+                                    ...opinion,
+                                    verificationChecklist: next,
+                                  });
+                                }}
+                              />
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -1361,24 +1599,33 @@ export function PortraitReportPreview({
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-[#15803D]">
                       Conclusão do Parecer
                     </p>
-                    <p className="mt-1 text-[13px] font-medium leading-relaxed text-[#18181B]">
-                      {opinion.closingConclusion}
-                    </p>
+                    <EditableText
+                      isEditing={isEditingTexts}
+                      multiline
+                      value={opinion.closingConclusion}
+                      onChange={(val) =>
+                        onUpdateReportField?.('accountantOpinion', {
+                          ...opinion,
+                          closingConclusion: val,
+                        })
+                      }
+                      className="mt-1 text-[13px] font-medium leading-relaxed text-[#18181B]"
+                    />
                   </div>
 
                   {/* Assinatura Exclusiva do Contador Responsável no Último Relatório */}
-                  <div className="avoid-break mt-7 pt-2">
+                  <div className="avoid-break mt-4 pt-2">
                     <p className="text-right text-xs font-medium text-[#27272A]">{finalLocDate}</p>
-                    <div className="mt-10 max-w-xs mx-auto text-center">
+                    <div className="mt-16 max-w-xs mx-auto text-center">
                       <div className="border-t border-[#3F3F46] pt-2">
                         <p className="text-[11px] font-bold uppercase tracking-tight text-[#18181B]">
-                          {accountantConfig.name || 'MARCIO DOUGLAS SILVA DE SOUSA'}
+                          MARCIO DOUGLAS SILVA DE SOUSA
                         </p>
                         <p className="mt-0.5 font-[var(--font-mono)] text-[10px] text-[#52525B]">
-                          {accountantConfig.crc || 'CRC/CE 029771/O-3'}
+                          CE-029771/O-3
                         </p>
                         <p className="mt-0.5 text-[10.5px] font-medium text-[#52525B]">
-                          {accountantConfig.role || 'Contador Responsável'}
+                          CONTADOR
                         </p>
                       </div>
                     </div>
@@ -1507,7 +1754,7 @@ export function PortraitReportPreview({
           {/* =============================================================== */}
           {/* PARTE 5: CONTRACHEQUES (PRÓ-LABORE) DOS SÓCIOS                   */}
           {/* =============================================================== */}
-          {hasResponsibilityTerm && (report.payrollSlips ?? []).map((slip, pIdx) => (
+          {report && hasResponsibilityTerm && ([] as NonNullable<typeof report.payrollSlips>).map((slip, pIdx) => (
             <article
               key={pIdx}
               id={`contracheque-${pIdx + 1}`}

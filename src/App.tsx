@@ -9,6 +9,12 @@ import { DEFAULT_CAZA_TERRAL_LOGO_URL } from './utils/logoHelper';
 import { extractAccountantSigner, formatSheetForPortraitReport } from './utils/sheetReportFormatter';
 import { analyzeWorkbookOffline } from './engine/analyzeWorkbookOffline';
 import {
+  listSavedClosings as listCumulativeClosings,
+  saveClosing as saveCumulativeClosing,
+  type SavedClosing,
+} from './utils/localClosingStorage';
+import type { AccountingTruth } from './engine/accountingTruth';
+import {
   deleteClosingRecord,
   getLastActiveClosingId,
   listSavedClosings,
@@ -197,13 +203,15 @@ export default function App() {
         ...workbook,
         sheets: selectedSheets,
       };
-      const { workbook: auditedSelectedWb, report: generatedReport } = analyzeWorkbookOffline(
+      const { workbook: auditedSelectedWb, report: generatedReport, truth } = analyzeWorkbookOffline(
         selectedOnlyWorkbook,
         {
           companyName: companyName.trim() || undefined,
           period: periodLabel.trim() || undefined,
+          priorBalances: priorBalancesMap,
         }
       );
+      setLastTruth(truth);
 
       // Merge reconciled sheets back into full workbook keeping deselected flags
       const reconciledMap = new Map(auditedSelectedWb.sheets.map((s) => [s.id, s]));
@@ -264,6 +272,58 @@ export default function App() {
     setReport((prev) => (prev ? { ...prev, [key]: value } : prev));
   };
 
+  const [insertedPdf, setInsertedPdf] = useState<{ name: string; bytes: ArrayBuffer } | null>(null);
+
+  const [cumulativeClosings, setCumulativeClosings] = useState<SavedClosing[]>(() =>
+    listCumulativeClosings()
+  );
+  const [selectedClosingId, setSelectedClosingId] = useState<string>('');
+  const [lastTruth, setLastTruth] = useState<AccountingTruth | null>(null);
+
+  const selectedClosing = cumulativeClosings.find((c) => c.id === selectedClosingId) ?? null;
+  const priorBalancesMap = selectedClosing
+    ? new Map<string, number>(Object.entries(selectedClosing.balances))
+    : undefined;
+
+  useEffect(() => {
+    if (workbook && report) {
+      handleGenerateReport();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedClosingId]);
+
+  const handleSaveClosing = () => {
+    if (!lastTruth || !report) return;
+    const balances: Record<string, number> = {};
+    for (const [code, acc] of lastTruth.accountBalances.entries()) {
+      // Only patrimonial analytical accounts (1.* and 2.*, level >= 4)
+      if (acc.level >= 4 && (code.startsWith('1.') || code.startsWith('2.')) && acc.balance !== 0) {
+        const signed = acc.side === 'C' ? -acc.balance : acc.balance;
+        balances[code] = signed;
+      }
+    }
+    // Incorporate period net income into 2.3.2.01 (Lucros/Prejuízos Acumulados)
+    const netIncome = lastTruth.dre.netIncome;
+    if (netIncome !== 0) {
+      const prev23201 = balances['2.3.2.01'] ?? 0;
+      const next23201 = Math.round((prev23201 - netIncome) * 100) / 100;
+      if (next23201 !== 0) {
+        balances['2.3.2.01'] = next23201;
+      } else {
+        delete balances['2.3.2.01'];
+      }
+    }
+    const id = `${report.companyName}__${report.periodLabel}`.replace(/\s+/g, '_');
+    const next = saveCumulativeClosing({
+      id,
+      companyName: report.companyName,
+      periodLabel: report.periodLabel,
+      savedAt: new Date().toISOString(),
+      balances,
+    });
+    setCumulativeClosings(next);
+  };
+
   const handleDownloadPdf = async () => {
     if (!report) return;
     await exportPortraitReportPdf(
@@ -272,7 +332,8 @@ export default function App() {
       theme,
       sections,
       coverConfig,
-      accountantConfig
+      accountantConfig,
+      { insertedPdfBytes: insertedPdf?.bytes ?? null }
     );
   };
 
@@ -356,6 +417,17 @@ export default function App() {
               onPrintPdf={handlePrintPdf}
               onLoadDefaultSample={handleLoadDefaultSample}
               onRetry={handleGenerateReport}
+              onUpdateReportField={handleUpdateReportField}
+              insertedPdfName={insertedPdf?.name ?? null}
+              onSelectInsertedPdf={async (file) => {
+                const bytes = await file.arrayBuffer();
+                setInsertedPdf({ name: file.name, bytes });
+              }}
+              onClearInsertedPdf={() => setInsertedPdf(null)}
+              savedClosings={cumulativeClosings}
+              selectedClosingId={selectedClosingId}
+              onSelectClosingId={setSelectedClosingId}
+              onSaveClosing={lastTruth ? handleSaveClosing : undefined}
             />
           </div>
         </div>

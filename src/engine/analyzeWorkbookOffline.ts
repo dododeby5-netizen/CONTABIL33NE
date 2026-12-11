@@ -8,6 +8,7 @@ import { reconcileWorkbookSheets } from '../utils/accountingWorkbookReconciler';
 export interface OfflineAnalysisResult {
   workbook: WorkbookData;
   report: LaymanReport;
+  truth: ReturnType<typeof computeAccountingTruth>;
 }
 
 /**
@@ -16,7 +17,7 @@ export interface OfflineAnalysisResult {
  */
 export function analyzeWorkbookOffline(
   inputWorkbook: WorkbookData,
-  overrides?: { companyName?: string; period?: string }
+  overrides?: { companyName?: string; period?: string; priorBalances?: Map<string, number> }
 ): OfflineAnalysisResult {
   const rawPreservedSheets = inputWorkbook.sheets.map((s) => ({
     ...s,
@@ -26,10 +27,15 @@ export function analyzeWorkbookOffline(
 
   const reconciledSheets = reconcileWorkbookSheets(
     rawPreservedSheets,
-    inputWorkbook.fileName
+    inputWorkbook.fileName,
+    overrides?.priorBalances
   );
 
-  const truth = computeAccountingTruth(reconciledSheets, inputWorkbook.fileName);
+  const truth = computeAccountingTruth(
+    reconciledSheets,
+    inputWorkbook.fileName,
+    overrides?.priorBalances
+  );
 
   if (overrides?.companyName?.trim()) {
     truth.company.companyName = overrides.companyName.trim();
@@ -51,5 +57,6 @@ export function analyzeWorkbookOffline(
       parsedAt: inputWorkbook.parsedAt ?? new Date().toISOString(),
     },
     report,
+    truth,
   };
 }

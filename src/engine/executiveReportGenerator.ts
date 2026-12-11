@@ -278,7 +278,7 @@ function buildAccountantOpinion(truth: AccountingTruth, audit: AuditSummary): Ac
       `DFC Direta x Caixa/Bancos: ${formatBrl(truth.dfc.finalCash)} = ${formatBrl(truth.totalCash)} (OK)`,
     ],
     closingConclusion: `Ante o exposto, certificamos que as demonstrações contábeis conciliadas neste relatório refletem adequadamente a posição patrimonial, financeira e o resultado do período.`,
-    locationAndDate: `${truth.company.locationDate || `${truth.company.cityState || 'Fortaleza/CE'}, 31 de outubro de 2026`} (Data-base) · Emitido em ${new Date().toLocaleDateString('pt-BR')}`,
+    locationAndDate: `${truth.company.locationDate || `${truth.company.cityState || 'Fortaleza/CE'}, 31 de outubro de 2026`}`,
   };
 }
 
