@@ -1,4 +1,4 @@
-export const DEFAULT_CAZA_TERRAL_LOGO_URL = '/assets/aistudio/image_b842164c.png';
+export const DEFAULT_CAZA_TERRAL_LOGO_URL = '/assets/caza-terral-logo.png';
 
 export interface LoadedLogoResult {
   dataUrl: string;

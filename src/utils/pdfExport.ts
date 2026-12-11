@@ -237,16 +237,26 @@ export async function exportPortraitReportPdf(
     let coverTopY = 30;
     if (coverConfig.logoUrl) {
       try {
-        const logoRes = await loadCleanLogoDataUrl(coverConfig.logoUrl);
-        let drawW = 46;
-        let drawH = drawW / Math.max(logoRes.aspectRatio, 0.2);
-        if (drawH > 44) {
-          drawH = 44;
-          drawW = drawH * logoRes.aspectRatio;
+        let imgDataUrl = coverConfig.logoUrl;
+        let aspect = 285 / 435;
+        if (typeof Image !== 'undefined') {
+          const logoRes = await loadCleanLogoDataUrl(coverConfig.logoUrl);
+          imgDataUrl = logoRes.dataUrl;
+          aspect = logoRes.aspectRatio;
         }
-        const drawX = (pageWidth - drawW) / 2;
-        doc.addImage(logoRes.dataUrl, 'PNG', drawX, coverTopY, drawW, drawH);
-        coverTopY += drawH + 14;
+        if (imgDataUrl.startsWith('data:image/')) {
+          let drawW = 46;
+          let drawH = drawW / Math.max(aspect, 0.2);
+          if (drawH > 48) {
+            drawH = 48;
+            drawW = drawH * aspect;
+          }
+          const drawX = (pageWidth - drawW) / 2;
+          doc.addImage(imgDataUrl, 'PNG', drawX, coverTopY, drawW, drawH);
+          coverTopY += drawH + 12;
+        } else {
+          coverTopY += 16;
+        }
       } catch {
         coverTopY += 16;
       }
@@ -972,13 +982,13 @@ export async function exportPortraitReportPdf(
     const afterCash = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable;
     cursorY = (afterCash?.finalY ?? cursorY) + 8;
 
-    // Partner Obligations
+    // Passivo Circulante Breakdown (Sócios + Cartão PJ)
     ensureSpace(34);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(...palette.primary);
     doc.text(
-      `Obrigações com Sócios: ${report.partnerObligations.totalFormatted}`,
+      `Composição do Passivo Circulante (Sócios + Cartão PJ): ${report.partnerObligations.totalFormatted}`,
       marginX,
       cursorY
     );
@@ -995,19 +1005,38 @@ export async function exportPortraitReportPdf(
     cursorY += partnerNoteLines.length * 4 + 3;
 
     if (report.partnerObligations.items.length > 0) {
+      const partnerBody: string[][] = report.partnerObligations.items.map((p) => [
+        p.partnerOrRubric,
+        p.rubricCategory,
+        p.plainExplanation,
+        p.amountFormatted,
+      ]);
+      const subtotalStartIdx = partnerBody.length;
+      if (report.partnerObligations.shareholderGrossFormatted) {
+        partnerBody.push([
+          'Subtotal Obrigações Brutas com Sócios (2.1.1)',
+          report.partnerObligations.shareholderAdvanceFormatted
+            ? `Líq: ${report.partnerObligations.shareholderNetFormatted}`
+            : 'Sócios',
+          report.partnerObligations.shareholderAdvanceFormatted
+            ? `Abatendo adiantamento no Ativo (${report.partnerObligations.shareholderAdvanceFormatted}), saldo líquido = ${report.partnerObligations.shareholderNetFormatted}`
+            : 'Reembolsos + Mútuo com sócios',
+          report.partnerObligations.shareholderGrossFormatted,
+        ]);
+      }
+      const totalRowIdx = partnerBody.length;
+      partnerBody.push([
+        'Total do Passivo Circulante (Sócios + Cartão PJ)',
+        '100,0%',
+        'Soma das obrigações com sócios + cartão empresarial',
+        report.partnerObligations.totalFormatted,
+      ]);
+
       autoTable(doc, {
         startY: cursorY,
         margin: { left: marginX, right: marginX },
         head: [['Sócio / Rubrica', 'Tipo da Rubrica', 'Explicação Prática', 'Valor']],
-        body: [
-          ...report.partnerObligations.items.map((p) => [
-            p.partnerOrRubric,
-            p.rubricCategory,
-            p.plainExplanation,
-            p.amountFormatted,
-          ]),
-          ['Total das Obrigações com Sócios', '', 'Soma de todas as rubricas acima', report.partnerObligations.totalFormatted],
-        ],
+        body: partnerBody,
         theme: 'plain',
         styles: {
           font: 'helvetica',
@@ -1029,7 +1058,7 @@ export async function exportPortraitReportPdf(
           3: { cellWidth: 30, halign: 'right' },
         },
         didParseCell: (data) => {
-          if (data.section === 'body' && data.row.index === report.partnerObligations.items.length) {
+          if (data.section === 'body' && (data.row.index === totalRowIdx || data.row.index === subtotalStartIdx)) {
             data.cell.styles.fontStyle = 'bold';
             data.cell.styles.fillColor = palette.surface;
           }
@@ -1402,9 +1431,15 @@ export async function exportPortraitReportPdf(
     doc.text(closeLines, marginX + 5, cursorY + 9.8);
     cursorY += closeBoxH + 4;
 
-    drawAccountantSignatureBlock(fallbackLocDate);
+    const emissionDate = new Date().toLocaleDateString('pt-BR');
+    drawAccountantSignatureBlock(
+      `${fallbackLocDate} (Data-base)  ·  Emitido em ${emissionDate}`
+    );
   } else {
-    drawAccountantSignatureBlock(fallbackLocDate);
+    const emissionDate = new Date().toLocaleDateString('pt-BR');
+    drawAccountantSignatureBlock(
+      `${fallbackLocDate} (Data-base)  ·  Emitido em ${emissionDate}`
+    );
   }
 
   // =========================================================================
@@ -1519,7 +1554,18 @@ export async function exportPortraitReportPdf(
     cursorY += 7;
   }
 
-  const termSignersList = termConsolidated.signers;
+  const termSignersList =
+    report.signers && report.signers.length > 0
+      ? report.signers.map((s) =>
+          /contador|crc/i.test(`${s.role} ${s.document}`) && accountantConfig?.name
+            ? {
+                name: accountantConfig.name,
+                document: accountantConfig.crc || s.document,
+                role: accountantConfig.role || s.role,
+              }
+            : s
+        )
+      : termConsolidated.signers;
   const colsPerRow = termSignersList.length === 4 ? 2 : Math.min(3, Math.max(1, termSignersList.length));
 
   for (let sIdx = 0; sIdx < termSignersList.length; sIdx += colsPerRow) {
@@ -1679,7 +1725,10 @@ export async function exportPortraitReportPdf(
       cursorY += 8;
     }
 
-    drawAccountantSignatureBlock(fallbackLocDate);
+    const emissionDate = new Date().toLocaleDateString('pt-BR');
+    drawAccountantSignatureBlock(
+      `${fallbackLocDate} (Data-base)  ·  Emitido em ${emissionDate}`
+    );
   }
 
   // --- PAGE NUMBERS FOOTER (skip formal cover page 1) ---

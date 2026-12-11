@@ -348,30 +348,101 @@ function reconcileDfc(sheet: ParsedSheet, truth: AccountingTruth): ParsedSheet {
   return { ...sheet, rows: newRows };
 }
 
+function reconcileLivroRazao(sheet: ParsedSheet): ParsedSheet {
+  const newRows = sheet.rows.map((row) => {
+    const next = [...row];
+    if (next[9] !== null && next[9] !== undefined && String(next[9]).trim() !== '') {
+      const n = parseFlexNumber(next[9]);
+      if (Number.isFinite(n) && n !== 0) {
+        next[9] = fmtMoney(n);
+      }
+    }
+    if (typeof next[6] === 'string' && /LANDIM FH\b/i.test(next[6])) {
+      next[6] = next[6].replace(/LANDIM FH\b/gi, 'LANDIM FILHO');
+    }
+    if (typeof next[8] === 'string' && /LANDIM FH\b/i.test(next[8])) {
+      next[8] = next[8].replace(/LANDIM FH\b/gi, 'LANDIM FILHO');
+    }
+    return next;
+  });
+  return { ...sheet, rows: newRows };
+}
+
 function reconcileFinanceiro(sheet: ParsedSheet, truth: AccountingTruth): ParsedSheet {
   if (truth.ledgerEntries.length === 0) return sheet;
+
+  let runningBalance = 0;
+  let totalEntradas = 0;
+  let totalSaidas = 0;
+  let inStatementTable = true;
 
   const newRows = sheet.rows.map((row) => {
     const next = [...row];
     const col0 = String(next[0] ?? '').trim();
-    const col1 = String(next[1] ?? '').trim();
+    const col2 = String(next[2] ?? '').trim();
     const joined = next.map((c) => String(c ?? '')).join(' ').toUpperCase();
 
-    if (/^1\.1\.2/.test(col0)) {
-      const bal = truth.accountBalances.get(col0)?.balance ?? 0;
-      if (next[3] !== undefined) next[3] = fmtMoney(-Math.abs(bal));
-      if (next[5] !== undefined) next[5] = fmtMoney(-Math.abs(bal));
-    } else if (/^2\.1\.1/.test(col0)) {
-      const bal = truth.accountBalances.get(col0)?.balance ?? 0;
-      if (next[3] !== undefined) next[3] = fmtMoney(bal);
-      if (next[5] !== undefined) next[5] = fmtMoney(bal);
-    } else if (/^2\.1\.3/.test(col0)) {
-      const bal = truth.accountBalances.get(col0)?.balance ?? 0;
-      if (next[3] !== undefined) next[3] = fmtMoney(bal);
+    if (/POSI[ÇC][ÃA]O\s+COM\s+S[ÓO]CIOS/i.test(joined)) {
+      inStatementTable = false;
+      return next;
+    }
+
+    // Table 1: Bank statement with running balance
+    if (inStatementTable) {
+      if (/^(\d{2}\/\d{2}\/\d{4})$/.test(col0)) {
+        const entrada = round2(parseFlexNumber(next[4]));
+        const saida = round2(parseFlexNumber(next[5]));
+        runningBalance = round2(runningBalance + entrada - saida);
+        totalEntradas = round2(totalEntradas + entrada);
+        totalSaidas = round2(totalSaidas + saida);
+
+        if (typeof next[1] === 'string') {
+          if (/LANDIM FH\b/i.test(next[1])) {
+            next[1] = next[1].replace(/LANDIM FH\b/gi, 'LANDIM FILHO');
+          } else if (/^Icaro Queiroga/i.test(next[1])) {
+            next[1] = 'Ícaro Queiroga Barros';
+          }
+        }
+        next[4] = fmtMoney(entrada);
+        next[5] = fmtMoney(saida);
+        next[6] = fmtMoney(runningBalance);
+        return next;
+      }
+
+      if (/SALDO\s+FINAL\s+CONTA\s+CORRENTE/i.test(joined)) {
+        next[4] = fmtMoney(totalEntradas);
+        next[5] = fmtMoney(totalSaidas);
+        next[6] = fmtMoney(runningBalance);
+        return next;
+      }
+
+      return next;
+    }
+
+    // Table 2: Partner positions (code sits in col 2 or col 0)
+    const partnerCode = CODE_REGEX.test(col2) ? col2 : CODE_REGEX.test(col0) ? col0 : '';
+    if (partnerCode.startsWith('1.1.2')) {
+      const bal = round2(truth.accountBalances.get(partnerCode)?.balance ?? 0);
+      next[3] = fmtMoney(-Math.abs(bal));
+      next[4] = fmtMoney(0);
+      next[5] = fmtMoney(-Math.abs(bal));
+    } else if (partnerCode.startsWith('2.1.1')) {
+      const bal = round2(truth.accountBalances.get(partnerCode)?.balance ?? 0);
+      next[3] = fmtMoney(bal);
+      next[4] = fmtMoney(0);
+      next[5] = fmtMoney(bal);
+    } else if (partnerCode.startsWith('2.1.3')) {
+      const bal = round2(truth.accountBalances.get(partnerCode)?.balance ?? 0);
+      next[3] = fmtMoney(bal);
+      next[4] = fmtMoney(0);
+      next[5] = fmtMoney(bal);
     } else if (/SALDO\s+L[ÍI]QUIDO\s+COM\s+S[ÓO]CIOS/i.test(joined)) {
+      next[3] = fmtMoney(truth.shareholderLiabilitiesTotal);
+      next[4] = fmtMoney(-truth.shareholderAdvancesTotal);
       next[5] = fmtMoney(truth.shareholderNetPosition);
-    } else if (/TOTAL\s+CART[ÃA]O/i.test(joined) && !col1) {
+    } else if (/TOTAL\s+CART[ÃA]O/i.test(joined)) {
       next[3] = fmtMoney(truth.creditCardLiabilitiesTotal);
+      next[5] = fmtMoney(truth.creditCardLiabilitiesTotal);
     }
     return next;
   });
@@ -384,6 +455,7 @@ export function reconcileWorkbookSheets(sheets: ParsedSheet[], fileName = 'Plani
 
   return sheets.map((sheet) => {
     const n = sheet.name.toLowerCase();
+    if (/raz[ãa]o|di[aá]rio/i.test(n)) return reconcileLivroRazao(sheet);
     if (/balancete/i.test(n)) return reconcileBalancete(sheet, truth);
     if (/despesa/i.test(n)) return reconcileDespesas(sheet, truth);
     if (/receita/i.test(n)) return reconcileReceitas(sheet, truth);

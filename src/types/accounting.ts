@@ -159,6 +159,10 @@ export interface PartnerObligationItem {
 
 export interface PartnerObligationsSection {
   totalFormatted: string;
+  shareholderGrossFormatted?: string;
+  shareholderAdvanceFormatted?: string;
+  shareholderNetFormatted?: string;
+  thirdPartyFormatted?: string;
   summaryNote: string;
   items: PartnerObligationItem[];
 }

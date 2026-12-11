@@ -982,11 +982,11 @@ export function PortraitReportPreview({
                   </div>
                 </section>
 
-                {/* Obrigações com Sócios */}
+                {/* Composição do Passivo Circulante (Sócios + Cartão PJ) */}
                 <section className="border-t border-[#E4E2DD] pt-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h2 className={`text-base font-semibold ${styles.sectionHeading}`}>
-                      Obrigações com Sócios — Por Sócio e Rubrica
+                      Composição do Passivo Circulante (Sócios + Cartão PJ)
                     </h2>
                     <span className="font-[var(--font-mono)] text-base font-semibold tabular-nums text-[#18181B]">
                       {report.partnerObligations.totalFormatted}
@@ -1020,9 +1020,22 @@ export function PortraitReportPreview({
                               </td>
                             </tr>
                           ))}
+                          {report.partnerObligations.shareholderGrossFormatted && (
+                            <tr className="bg-[#FAF9F7] font-medium text-[#18181B]">
+                              <td colSpan={3} className="px-3 py-2">
+                                Subtotal Obrigações Brutas com Sócios (Grupo 2.1.1)
+                                {report.partnerObligations.shareholderAdvanceFormatted
+                                  ? ` · Saldo Líquido após adiantamento (${report.partnerObligations.shareholderAdvanceFormatted}): ${report.partnerObligations.shareholderNetFormatted}`
+                                  : ''}
+                              </td>
+                              <td className="px-3 py-2 text-right font-[var(--font-mono)] whitespace-nowrap">
+                                {report.partnerObligations.shareholderGrossFormatted}
+                              </td>
+                            </tr>
+                          )}
                           <tr className="bg-[#F6F5F2] font-semibold text-[#18181B]">
                             <td colSpan={3} className="px-3 py-2">
-                              Total das Obrigações com Sócios
+                              Total do Passivo Circulante (Sócios + Cartão PJ)
                             </td>
                             <td className="px-3 py-2 text-right font-[var(--font-mono)] whitespace-nowrap">
                               {report.partnerObligations.totalFormatted}

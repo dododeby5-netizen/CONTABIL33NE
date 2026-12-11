@@ -2,7 +2,7 @@ import type { WorkbookData } from '../types/accounting';
 
 /**
  * Base auditada real da Caza Terral Representações Ltda. (08/09/2026 a 31/10/2026 - v7),
- * com reconciliação das partidas dobradas, DRE, DFC, DVP e Aquisições Ativadas.
+ * com reconciliação das partidas dobradas, DRE, DFC, DVP, Financeiro e Aquisições Ativadas.
  */
 export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
   "fileName": "Contabilidade_Caza_Terral_2026_v7.xlsx",
@@ -833,7 +833,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "CAZA TERRAL",
           "PAGO PELO SÓCIO WELLINGTON",
           "CAPITAL INICIAL DA EMPRESA",
-          "5,000.00",
+          "5.000,00",
           "Comprovado"
         ],
         [
@@ -846,7 +846,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "BIODONT INDUSTRIA, COMERCIO, IMPORTACAO E EXPORTACAO LTDA",
           "PAGO PELO SÓCIO WELLINGTON",
           "REFERENTE A COMPRA DE KIT COM 50 CABIDES DE VELUDO ANTIDESLIZANTES CONF. NF 000.023.359",
-          "79.97",
+          "79,97",
           "Comprovado"
         ],
         [
@@ -859,7 +859,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "BIODONT INDUSTRIA, COMERCIO, IMPORTACAO E EXPORTACAO LTDA",
           "PAGO PELO SÓCIO WELLINGTON",
           "REFERENTE A COMPRA DE KIT COM 50 CABIDES DE VELUDO ANTIDESLIZANTES CONF. NF 000.023.364",
-          "79.97",
+          "79,97",
           "Comprovado"
         ],
         [
@@ -872,7 +872,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "BIODONT INDUSTRIA, COMERCIO, IMPORTACAO E EXPORTACAO LTDA",
           "PAGO PELO SÓCIO WELLINGTON",
           "REFERENTE A COMPRA DE KIT COM 50 CABIDES DE VELUDO ANTIDESLIZANTES CONF. NF 000.023.365",
-          "79.97",
+          "79,97",
           "Comprovado"
         ],
         [
@@ -885,7 +885,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "BIODONT INDUSTRIA, COMERCIO, IMPORTACAO E EXPORTACAO LTDA",
           "PAGO PELO SÓCIO WELLINGTON",
           "REFERENTE A COMPRA DE KIT COM 50 CABIDES DE VELUDO ANTIDESLIZANTES CONF. NF 000.023.366",
-          "79.97",
+          "79,97",
           "Comprovado"
         ],
         [
@@ -898,7 +898,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "BIODONT INDUSTRIA, COMERCIO, IMPORTACAO E EXPORTACAO LTDA",
           "PAGO PELO SÓCIO WELLINGTON",
           "REFERENTE A COMPRA DE KIT COM 50 CABIDES DE VELUDO ANTIDESLIZANTES CONF. NF 000.023.360",
-          "79.97",
+          "79,97",
           "Comprovado"
         ],
         [
@@ -911,7 +911,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "AMAZON",
           "PAGO PELO SÓCIO WELLINGTON",
           "KIT COM 20 CABIDES SLIM COM PRESILHAS (COMPRA AMAZON) — CONF. RESUMO DO PEDIDO",
-          "115.99",
+          "115,99",
           "Comprovado (Pedido)"
         ],
         [
@@ -924,7 +924,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "MERCADO LIVRE",
           "CARTÃO PJ NUBANK 7749 (6X)",
           "KIT 50 CABIDES DE VELUDO PRESILHA PRETO (6X) CONF. NF 000.054.848",
-          "349.90",
+          "349,90",
           "Comprovado"
         ],
         [
@@ -937,7 +937,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "REAL CABIDES LTDA",
           "PAGO PELO SÓCIO WELLINGTON",
           "REFERENTE A COMPRA DE KIT DE 30 CABIDES DE VELUDO PRESÍLIAS PRETO",
-          "222.90",
+          "222,90",
           "Comprovado"
         ],
         [
@@ -950,7 +950,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "SECRETARIA DA RECEITA FEDERAL DO BRASIL",
           "DÉBITO EM CONTA / BOLETO",
           "PAGAMENTO DARF INSS RETIDO S/ PRÓ-LABORE (11% DE 2 SÓCIOS: 2 x R$ 178,31)",
-          "356.62",
+          "356,62",
           "Comprovado"
         ],
         [
@@ -963,7 +963,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "FORNECEDOR NÃO IDENTIFICADO",
           "PAGO PELO SÓCIO WELLINGTON",
           "REFERENTE A AQUISIÇÃO DE UM NOTEBOOK ASUS VIVOBOOK GO 15E1504 PARA EMPRESA CONF. NF 165.486.355",
-          "3,299.00",
+          "3.299,00",
           "Comprovado"
         ],
         [
@@ -976,7 +976,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "FORNECEDOR NÃO IDENTIFICADO",
           "PAGO PELO SÓCIO WELLINGTON",
           "REFERENTE A AQUISIÇÃO DE LEITOR SEM FIO QR CODE 2D PARA EMPRESA CONF. NF 000.359.757",
-          "176.40",
+          "176,40",
           "Comprovado"
         ],
         [
@@ -989,7 +989,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "GALPAO VIDAS EM SOLO - 52.642.327/0001-60",
           "TRANSFERÊNCIA PIX NUBANK",
           "TRANSFERÊNCIA ENVIADA PELO PIX — RETIRADA DO SÓCIO WELINGTON NÃO TRATAR COMO REEMBOLSO",
-          "98.70",
+          "98,70",
           "Comprovado"
         ],
         [
@@ -1002,7 +1002,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "MARCIO DOUGLAS SILVA DE SOUSA",
           "TRANSFERÊNCIA PIX NUBANK",
           "TRANSFERÊNCIA ENVIADA PELO PIX — SERVIÇOS CONTÁBEIS OUTUBRO/2026",
-          "300.00",
+          "300,00",
           "Comprovado"
         ],
         [
@@ -1015,7 +1015,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "FORNECEDOR NÃO IDENTIFICADO",
           "CARTÃO PJ NUBANK 7749 (1X)",
           "REFERENTE A CASE PARA NOTEBOOK ANTI IMPACTO 15.6 PARA NOTEBOOK ASUS VIVOBOOK CONF. NF 001.763.654",
-          "116.00",
+          "116,00",
           "Comprovado"
         ],
         [
@@ -1028,7 +1028,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "ICARO QUEIROGA BARROS",
           "FOLHA / PROVISÃO",
           "APROPRIAÇÃO PRÓ-LABORE BRUTO SÓCIO ÍCARO (COMPETÊNCIA OUTUBRO/2026)",
-          "1,620.11",
+          "1.620,11",
           "Comprovado"
         ],
         [
@@ -1041,7 +1041,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "SECRETARIA DA RECEITA FEDERAL DO BRASIL",
           "RETENÇÃO EM FOLHA (11%)",
           "RETENÇÃO DE INSS (11%) S/ PRÓ-LABORE SÓCIO ÍCARO (BASE R$ 1.620,11)",
-          "178.31",
+          "178,31",
           "Comprovado"
         ],
         [
@@ -1054,7 +1054,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "ICARO QUEIROGA BARROS",
           "TRANSFERÊNCIA PIX NUBANK",
           "PAGAMENTO LÍQUIDO DE PRÓ-LABORE SÓCIO ÍCARO (R$ 1.620,11 - R$ 178,31 INSS)",
-          "1,441.80",
+          "1.441,80",
           "Comprovado"
         ],
         [
@@ -1067,7 +1067,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "JOSE WELINGTON LANDIM FILHO",
           "FOLHA / PROVISÃO",
           "APROPRIAÇÃO PRÓ-LABORE BRUTO SÓCIO WELINGTON (COMPETÊNCIA OUTUBRO/2026)",
-          "1,620.11",
+          "1.620,11",
           "Comprovado"
         ],
         [
@@ -1080,7 +1080,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "SECRETARIA DA RECEITA FEDERAL DO BRASIL",
           "RETENÇÃO EM FOLHA (11%)",
           "RETENÇÃO DE INSS (11%) S/ PRÓ-LABORE SÓCIO WELINGTON (BASE R$ 1.620,11)",
-          "178.31",
+          "178,31",
           "Comprovado"
         ],
         [
@@ -1093,7 +1093,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "JOSE WELINGTON LANDIM FILHO",
           "TRANSFERÊNCIA PIX NUBANK",
           "PAGAMENTO LÍQUIDO DE PRÓ-LABORE SÓCIO WELINGTON (R$ 1.620,11 - R$ 178,31 INSS)",
-          "1,441.80",
+          "1.441,80",
           "Comprovado"
         ],
         [
@@ -1106,7 +1106,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "JOSE WELINGTON LANDIM FILHO",
           "TRANSFERÊNCIA PIX NUBANK",
           "TRANSFERÊNCIA RECEBIDA PELO PIX — EMPRÉSTIMO DO SÓCIO WELINGTON PARA CONTA NUBANK",
-          "10,000.00",
+          "10.000,00",
           "Comprovado"
         ],
         [
@@ -1119,7 +1119,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "NU FINANCEIRA / NUBANK",
           "APLICAÇÃO RDB NUBANK",
           "APLICAÇÃO RDB EM CONTA NUBANK (CONFORME EXTRATO 30/10/2026)",
-          "5,000.00",
+          "5.000,00",
           "Comprovado"
         ],
         [
@@ -1132,7 +1132,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "ESTABELECIMENTO NÃO IDENTIFICADO",
           "PAGO PELO SÓCIO ÍCARO",
           "REFEIÇÃO",
-          "64.30",
+          "64,30",
           "Comprovado"
         ],
         [
@@ -1145,7 +1145,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "ESTABELECIMENTO NÃO IDENTIFICADO",
           "PAGO PELO SÓCIO ÍCARO",
           "COMPRA (LANCHE/MERCADO)",
-          "32.00",
+          "32,00",
           "Comprovado"
         ],
         [
@@ -1158,7 +1158,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "ESTABELECIMENTO NÃO IDENTIFICADO",
           "PAGO PELO SÓCIO ÍCARO",
           "HOSPEDAGEM",
-          "123.00",
+          "123,00",
           "Comprovado"
         ],
         [
@@ -1171,7 +1171,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "POSTO DE COMBUSTÍVEL",
           "PAGO PELO SÓCIO ÍCARO",
           "COMBUSTÍVEL",
-          "299.67",
+          "299,67",
           "Comprovado"
         ],
         [
@@ -1184,7 +1184,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "ESTABELECIMENTO NÃO IDENTIFICADO",
           "PAGO PELO SÓCIO ÍCARO",
           "HOSPEDAGEM",
-          "142.00",
+          "142,00",
           "Comprovado"
         ],
         [
@@ -1197,7 +1197,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "POSTO DE COMBUSTÍVEL",
           "PAGO PELO SÓCIO ÍCARO",
           "POSTO (ÁGUA / LANCHE)",
-          "8.00",
+          "8,00",
           "Comprovado"
         ],
         [
@@ -1210,7 +1210,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "POSTO DE COMBUSTÍVEL",
           "PAGO PELO SÓCIO ÍCARO",
           "POSTO (ÁGUA / LANCHE)",
-          "8.00",
+          "8,00",
           "Comprovado"
         ],
         [
@@ -1223,7 +1223,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "ESTABELECIMENTO NÃO IDENTIFICADO",
           "PAGO PELO SÓCIO ÍCARO",
           "REFEIÇÃO",
-          "54.00",
+          "54,00",
           "Comprovado"
         ],
         [
@@ -1236,7 +1236,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "MERCADO PAGO",
           "PAGO PELO SÓCIO ÍCARO",
           "PAGAMENTO MERCADO PAGO (LANCHE/SERVIÇO)",
-          "12.00",
+          "12,00",
           "Comprovado"
         ],
         [
@@ -1249,7 +1249,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "ESTABELECIMENTO NÃO IDENTIFICADO",
           "PAGO PELO SÓCIO ÍCARO",
           "REFEIÇÃO",
-          "59.50",
+          "59,50",
           "Comprovado"
         ],
         [
@@ -1262,7 +1262,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "POSTO DE COMBUSTÍVEL",
           "PAGO PELO SÓCIO ÍCARO",
           "COMBUSTÍVEL",
-          "278.59",
+          "278,59",
           "Comprovado"
         ],
         [
@@ -1275,7 +1275,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "NUBANK (NU FINANCEIRA S.A.)",
           "RENDIMENTO RDB NUBANK",
           "RENDIMENTO LÍQUIDO DA APLICAÇÃO RDB CONFORME EXTRATO OUTUBRO/2026",
-          "0.36",
+          "0,36",
           "Comprovado"
         ],
         [
@@ -1288,7 +1288,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "LINK SHADOW S SPORT",
           "CARTÃO PJ NUBANK 7749 (4X)",
           "REFERENTE A COMPRA DE MALAS SHADOW PARA MOSTRUÁRIO (4X) CONF. NF 47.586",
-          "2,472.91",
+          "2.472,91",
           "Comprovado"
         ],
         [
@@ -1301,7 +1301,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "LEROY MERLIN",
           "CARTÃO PJ NUBANK ADIC. 1183 (4X)",
           "REFERENTE A AQUISIÇÃO DE ARARAS PARA MOSTRUÁRIO (4X) — NF A ANEXAR",
-          "414.68",
+          "414,68",
           "Pendente NF"
         ],
         [
@@ -1314,7 +1314,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "LEROY MERLIN",
           "CARTÃO PJ NUBANK ADIC. 1183 (3X)",
           "REFERENTE A AQUISIÇÃO DE ARARAS PARA MOSTRUÁRIO (3X) CONF. NFC-e 000.031.932",
-          "361.48",
+          "361,48",
           "Comprovado"
         ],
         [
@@ -3734,81 +3734,81 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "Saldo inicial do período",
           "Saldo inicial",
           "Extrato",
-          "5,000.00",
-          "0.00",
-          null
+          "5.000,00",
+          "0,00",
+          "5.000,00"
         ],
         [
           "20/10/2026",
           "RECEITA FED-DARF NUM (INSS s/ Pró-Labore)",
           "Boleto",
           "Débito em conta",
-          "0.00",
-          "356.62",
-          null
+          "0,00",
+          "356,62",
+          "4.643,38"
         ],
         [
           "21/10/2026",
           "GALPAO VIDAS EM SOLO (52.642.327/0001-60)",
           "Retirada sócio",
           "Pix",
-          "0.00",
-          "98.70",
-          null
+          "0,00",
+          "98,70",
+          "4.544,68"
         ],
         [
           "22/10/2026",
           "MARCIO DOUGLAS SILVA DE SOUSA",
           "Assessoria contábil",
           "Pix",
-          "0.00",
-          "300.00",
-          null
+          "0,00",
+          "300,00",
+          "4.244,68"
         ],
         [
           "23/10/2026",
-          "Icaro Queiroga Barros",
+          "Ícaro Queiroga Barros",
           "Pró-labore",
           "Pix",
-          "0.00",
-          "1,441.80",
-          null
+          "0,00",
+          "1.441,80",
+          "2.802,88"
         ],
         [
           "23/10/2026",
           "JOSE WELINGTON LANDIM FILHO",
           "Pró-labore",
           "Pix",
-          "0.00",
-          "1,441.80",
-          null
+          "0,00",
+          "1.441,80",
+          "1.361,08"
         ],
         [
           "29/10/2026",
-          "JOSE WELINGTON LANDIM FH",
+          "JOSE WELINGTON LANDIM FILHO",
           "Empréstimo/Mútuo",
           "Pix recebido",
-          "10,000.00",
-          "0.00",
-          null
+          "10.000,00",
+          "0,00",
+          "11.361,08"
         ],
         [
           "30/10/2026",
           "Aplicação RDB",
           "Aplicação RDB",
           "Nubank",
-          "0.00",
-          "5,000.00",
-          null
+          "0,00",
+          "5.000,00",
+          "6.361,08"
         ],
         [
           "SALDO FINAL CONTA CORRENTE NUBANK (31/10/2026)",
           null,
           null,
           null,
-          null,
-          null,
-          null
+          "15.000,00",
+          "8.638,92",
+          "6.361,08"
         ],
         [
           "Disponibilidade total em 31/10/2026: R$ 11.361,44 (R$ 6.361,08 em conta corrente + R$ 5.000,36 em Aplicação RDB).",
@@ -3841,44 +3841,44 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
           "José Welington Landim Filho",
           "Reembolsos a pagar (aquisições/materiais)",
           "2.1.1.01",
-          null,
-          "0.00",
-          null,
+          "4.214,14",
+          "0,00",
+          "4.214,14",
           "A pagar"
         ],
         [
           "José Welington Landim Filho",
           "Mútuo / Empréstimo (Pix 29/10)",
           "2.1.1.03",
-          null,
-          "0.00",
-          null,
+          "10.000,00",
+          "0,00",
+          "10.000,00",
           "A pagar"
         ],
         [
           "José Welington Landim Filho",
           "Retirada / Adiantamento (Pix 21/10)",
           "1.1.2.01",
-          null,
-          "0.00",
-          null,
+          "-98,70",
+          "0,00",
+          "-98,70",
           "Retirada"
         ],
         [
           "Ícaro Queiroga Barros",
           "Reembolsos a pagar (viagens/representação)",
           "2.1.1.02",
-          null,
-          "0.00",
-          null,
+          "1.081,06",
+          "0,00",
+          "1.081,06",
           "A pagar"
         ],
         [
           "SALDO LÍQUIDO COM SÓCIOS (31/10/2026)",
           null,
           null,
-          null,
-          null,
+          "15.295,20",
+          "-98,70",
           "15.196,50",
           "Líquido"
         ],
@@ -5844,7 +5844,7 @@ export const CAZA_TERRAL_SAMPLE_WORKBOOK: WorkbookData = {
       ]
     }
   ],
-  "parsedAt": "2026-12-11T01:44:18.636Z",
+  "parsedAt": "2026-12-11T04:26:05.411Z",
   "auditSummary": {
     "totalChecks": 8,
     "passedChecks": 2,
