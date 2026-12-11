@@ -298,11 +298,18 @@ export default function App() {
     for (const [code, acc] of lastTruth.accountBalances.entries()) {
       // Only patrimonial analytical accounts (1.* and 2.*, level >= 4)
       if (acc.level >= 4 && (code.startsWith('1.') || code.startsWith('2.')) && acc.balance !== 0) {
-        const signed = acc.side === 'C' ? -acc.balance : acc.balance;
-        balances[code] = signed;
+        // Store as net debit (positive = debit balance), the convention
+        // buildAccountBalances expects for prior balances. Sign by account
+        // nature, not by current side: contra accounts such as 2.3.2.01
+        // (prejuízos acumulados, debit balance in a credit-normal group)
+        // would otherwise come back inverted next period.
+        const isDebitNormal = code.startsWith('1.') || code.startsWith('4.');
+        balances[code] = isDebitNormal ? acc.balance : -acc.balance;
       }
     }
-    // Incorporate period net income into 2.3.2.01 (Lucros/Prejuízos Acumulados)
+    // Incorporate period net income into 2.3.2.01 (Lucros/Prejuízos
+    // Acumulados). Net-debit convention: a loss (negative netIncome)
+    // increases the debit balance of accumulated losses.
     const netIncome = lastTruth.dre.netIncome;
     if (netIncome !== 0) {
       const prev23201 = balances['2.3.2.01'] ?? 0;

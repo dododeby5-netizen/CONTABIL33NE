@@ -96,6 +96,7 @@ export interface AccountingTruth {
   thirdPartyBankLoansTotal: number;
   creditCardLiabilitiesTotal: number;
   shareCapital: number;
+  accumulatedResults: number;
   netIncome: number;
   totalEquity: number;
   totalLiabilitiesAndEquity: number;
@@ -352,6 +353,16 @@ function buildAccountBalances(
       const acc = ensureAccount(entry.creditCode, entry.creditName);
       acc.credits = round2(acc.credits + entry.amount);
       acc.creditCount += 1;
+    }
+  }
+
+  // Prior closing balances may reference analytical accounts that are not in
+  // the chart of accounts sheet and have no ledger entries this period
+  // (e.g. 2.3.2.01 accumulated results). Ensure they exist so the opening
+  // balance is not silently dropped.
+  if (priorBalances) {
+    for (const code of priorBalances.keys()) {
+      ensureAccount(code);
     }
   }
 
@@ -729,7 +740,15 @@ export function computeAccountingTruth(
       .filter((a) => a.code.startsWith('2.3.1'))
       .reduce((s, a) => s + a.balance, 0)
   );
-  const totalEquity = round2(shareCapital + netIncome);
+  // Accumulated results from prior periods (2.3.2.*, e.g. prejuízos
+  // acumulados carried in via the previous closing). Credit-normal group,
+  // so a debit balance (accumulated loss) is negative here.
+  const accumulatedResults = round2(
+    leafAccounts
+      .filter((a) => a.code.startsWith('2.3.2'))
+      .reduce((s, a) => s + a.balance, 0)
+  );
+  const totalEquity = round2(shareCapital + accumulatedResults + netIncome);
   const totalLiabilitiesAndEquity = round2(currentLiabilities + totalEquity);
 
   // DFC
@@ -792,6 +811,7 @@ export function computeAccountingTruth(
     thirdPartyBankLoansTotal,
     creditCardLiabilitiesTotal,
     shareCapital,
+    accumulatedResults,
     netIncome,
     totalEquity,
     totalLiabilitiesAndEquity,

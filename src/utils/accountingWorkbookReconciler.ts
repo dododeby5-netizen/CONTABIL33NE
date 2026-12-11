@@ -176,12 +176,13 @@ function reconcileBalancoPatrimonial(sheet: ParsedSheet, truth: AccountingTruth)
 
   const isChartStubRow = (row: CellValue[]) => {
     const col0 = String(row[0] ?? '').trim();
-    const col1 = row[1];
     const col3 = row[3];
     const col4 = row[4];
-    const col5 = row[5];
     const isChartLabel = /^(Ativo Circulante|Ativo N[ãa]o Circulante|Passivo Circulante|Patrim[ôo]nio L[íi]quido)$/i.test(col0);
-    return isChartLabel && (col1 === null || col1 === '') && (col3 === null || col3 === '') && (col4 === null || col4 === '') && (col5 === null || col5 === '');
+    // Chart data rows carry the label in col 0 and a value in col 1, with no
+    // account code/name on the right panel. Real balance rows start with an
+    // account code, so a bare label row is always chart data.
+    return isChartLabel && (col3 === null || col3 === '') && (col4 === null || col4 === '');
   };
 
   const resolveAccountVal = (code: string): number | null => {
@@ -195,7 +196,11 @@ function reconcileBalancoPatrimonial(sheet: ParsedSheet, truth: AccountingTruth)
     if (code === '2.1.2') return truth.socialLiabilitiesTotal;
     if (code === '2.3') return truth.totalEquity;
     if (code === '2.3.1' || code === '2.3.1.01') return truth.shareCapital;
-    if (code === '2.3.2' || code === '2.3.2.01') return truth.netIncome;
+    if (code === '2.3.2' || code === '2.3.2.01') {
+      // Accumulated results: prior periods carried in the opening balance
+      // plus the current period result, not the current result alone.
+      return round2(truth.accumulatedResults + truth.netIncome);
+    }
     return truth.accountBalances.get(code)?.balance ?? 0;
   };
 
@@ -209,6 +214,14 @@ function reconcileBalancoPatrimonial(sheet: ParsedSheet, truth: AccountingTruth)
     const leftVal = resolveAccountVal(leftCode);
     if (leftVal !== null) {
       next[2] = fmtMoney(leftVal);
+    } else if (
+      leftCode !== '' &&
+      /^[-R$\d.,\s]+$/.test(leftCode) &&
+      (next[1] === null || next[1] === undefined || String(next[1]).trim() === '')
+    ) {
+      // Stray chart value leaked into the code column (e.g. -5814.33 with no
+      // account name beside it). Blank it instead of rendering raw numbers.
+      next[0] = null;
     } else if (next[2] !== null && next[2] !== undefined && String(next[2]).trim() !== '') {
       const parsed = parseFlexNumber(next[2]);
       if (Number.isFinite(parsed) && /^[-R$\d.,\s]+$/.test(String(next[2]).trim())) {
@@ -238,6 +251,9 @@ function reconcileBalancoPatrimonial(sheet: ParsedSheet, truth: AccountingTruth)
         Math.abs(diff) < 0.01
           ? `CONFERÊNCIA: ATIVO = PASSIVO + PL (DIFERENÇA R$ 0,00)`
           : `DIVERGÊNCIA NO BALANÇO (${formatBrl(diff)})`;
+      // Drop stray chart values sitting beside the banner label.
+      next[1] = null;
+      next[2] = null;
     }
 
     newRows.push(next);
